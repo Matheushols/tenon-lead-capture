@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check . --log-level warn",
-    "format": "prettier --write . --log-level warn"
+    "format": "prettier --write . --log-level warn",
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
