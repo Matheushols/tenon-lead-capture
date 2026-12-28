@@ -9,7 +9,7 @@ function post(url: string, body: string) {
 }
 
 test("L04: malformed JSON and a body over 16 KB are refused", async () => {
-  const url = await serve(createApp());
+  const url = await serve(createApp({ log: () => undefined }));
 
   const malformed = await post(`${url}/api/leads`, '{"name": ');
   const large = await post(`${url}/api/leads`, JSON.stringify({ message: "a".repeat(16 * 1024) }));
@@ -20,7 +20,7 @@ test("L04: malformed JSON and a body over 16 KB are refused", async () => {
 });
 
 test("an unknown address answers 404 as a problem", async () => {
-  const url = await serve(createApp());
+  const url = await serve(createApp({ log: () => undefined }));
 
   const response = await fetch(`${url}/api/nothing`);
 

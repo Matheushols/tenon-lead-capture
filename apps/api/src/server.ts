@@ -12,6 +12,6 @@ function configOrExit(): Config {
 
 const config = configOrExit();
 
-createApp().listen(config.port, () => {
+createApp({ log: console.log }).listen(config.port, () => {
   console.log(`API listening on port ${config.port}`);
 });

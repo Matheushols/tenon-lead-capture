@@ -3,7 +3,7 @@ import { createApp } from "../src/app.ts";
 import { serve } from "./serve.ts";
 
 test("the health check answers without signing in", async () => {
-  const url = await serve(createApp());
+  const url = await serve(createApp({ log: () => undefined }));
 
   const response = await fetch(`${url}/api/health`);
 
