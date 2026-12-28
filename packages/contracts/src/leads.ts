@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+export const leadStatus = z.enum(["new", "contacted"]);
+
+// PostgreSQL cannot store the null character in text.
+const text = z
+  .string("This field is required")
+  .refine((value) => !value.includes("\0"), "Remove the invalid character")
+  .trim();
+
+export const createLead = z.object({
+  name: text.min(1, "Enter your name").max(100, "Use up to 100 characters"),
+  email: text.max(254, "Use up to 254 characters").pipe(z.email("Enter a valid email address")),
+  message: text
+    .min(10, "Tell us a little more, at least 10 characters")
+    .max(2000, "Use up to 2,000 characters"),
+});
+
+export const changeLead = z.object({ status: leadStatus });
+
+export type LeadStatus = z.infer<typeof leadStatus>;
+export type CreateLead = z.infer<typeof createLead>;
+export type ChangeLead = z.infer<typeof changeLead>;
+
+/** An enquiry, as the administrator receives it. */
+export type Lead = CreateLead & { id: string; status: LeadStatus; createdAt: string };
+
+export type LeadList = { items: Lead[] };
