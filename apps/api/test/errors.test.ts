@@ -1,18 +1,23 @@
 import express from "express";
 import { expect, test, vi } from "vitest";
-import { createApp } from "../src/app.ts";
 import { answerErrors } from "../src/http/errors.ts";
+import { problemOf, startApi } from "./client.ts";
+import { createTestDatabase } from "./database.ts";
 import { serve } from "./serve.ts";
 
-function post(url: string, body: string) {
-  return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
-}
+const database = await createTestDatabase();
+
+test("the health check answers without signing in", async () => {
+  const send = await startApi(database);
+
+  expect((await send("GET", "/api/health")).status).toBe(200);
+});
 
 test("L04: malformed JSON and a body over 16 KB are refused", async () => {
-  const url = await serve(createApp({ log: () => undefined }));
+  const send = await startApi(database);
 
-  const malformed = await post(`${url}/api/leads`, '{"name": ');
-  const large = await post(`${url}/api/leads`, JSON.stringify({ message: "a".repeat(16 * 1024) }));
+  const malformed = await send("POST", "/api/leads", { body: '{"name": ' });
+  const large = await send("POST", "/api/leads", { body: { message: "a".repeat(16 * 1024) } });
 
   expect(malformed.status).toBe(400);
   expect(malformed.headers.get("content-type")).toContain("application/problem+json");
@@ -20,11 +25,9 @@ test("L04: malformed JSON and a body over 16 KB are refused", async () => {
 });
 
 test("an unknown address answers 404 as a problem", async () => {
-  const url = await serve(createApp({ log: () => undefined }));
+  const send = await startApi(database);
 
-  const response = await fetch(`${url}/api/nothing`);
-
-  expect(await response.json()).toEqual({
+  expect(await problemOf(await send("GET", "/api/nothing"))).toEqual({
     type: "about:blank",
     title: "There is nothing at this address",
     status: 404,

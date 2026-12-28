@@ -1,10 +1,11 @@
+import express from "express";
 import { expect, test, vi } from "vitest";
-import { createApp } from "../src/app.ts";
+import { logRequests } from "../src/http/request-log.ts";
 import { serve } from "./serve.ts";
 
 test("a request is logged without its body or query", async () => {
   const lines: string[] = [];
-  const url = await serve(createApp({ log: (line) => lines.push(line) }));
+  const url = await serve(express().use(logRequests((line) => lines.push(line))));
 
   await fetch(`${url}/api/leads?email=helena@example.com`, {
     method: "POST",

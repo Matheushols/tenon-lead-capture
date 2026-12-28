@@ -1,10 +1,14 @@
 import express, { type Express } from "express";
+import type { Database } from "./db/connection.ts";
 import { answerErrors, notFound } from "./http/errors.ts";
 import { logRequests } from "./http/request-log.ts";
+import { leadRepository } from "./leads/repository.ts";
+import { leadRoutes } from "./leads/routes.ts";
+import { leadService } from "./leads/service.ts";
 
-export type Dependencies = { log: (line: string) => void };
+export type Dependencies = { database: Database; log: (line: string) => void };
 
-export function createApp({ log }: Dependencies): Express {
+export function createApp({ database, log }: Dependencies): Express {
   const app = express();
   app.disable("x-powered-by");
   app.use(logRequests(log));
@@ -13,6 +17,7 @@ export function createApp({ log }: Dependencies): Express {
   app.get("/api/health", (_request, response) => {
     response.json({ status: "ok" });
   });
+  app.use("/api/leads", leadRoutes(leadService(leadRepository(database))));
 
   app.use(notFound);
   app.use(answerErrors);

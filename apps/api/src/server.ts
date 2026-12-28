@@ -7,7 +7,7 @@ async function main() {
   const database = connect(config.databaseUrl);
   await database.query("SELECT 1");
 
-  const server = createApp({ log: console.log }).listen(config.port, () => {
+  const server = createApp({ database, log: console.log }).listen(config.port, () => {
     console.log(`API listening on port ${config.port}`);
   });
 
