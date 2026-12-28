@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
-import { ApiError, sendEnquiry } from "@/lib/api";
+import { ApiError, errorMessage, sendEnquiry } from "@/lib/api";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -53,7 +53,7 @@ export function EnquiryForm() {
         showFieldErrors(form, error.errors);
         return;
       }
-      setFailure(error instanceof ApiError ? error.message : "Something went wrong.");
+      setFailure(errorMessage(error));
       setState("editing");
     }
   }

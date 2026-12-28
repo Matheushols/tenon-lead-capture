@@ -13,6 +13,10 @@ export class ApiError extends Error {
   }
 }
 
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
+
 type Options = { body?: unknown; headers?: Record<string, string> };
 
 async function send(method: string, path: string, options: Options = {}): Promise<Response> {
@@ -46,4 +50,8 @@ async function readProblem(response: Response): Promise<Problem | undefined> {
 
 export async function sendEnquiry(lead: CreateLead): Promise<void> {
   await send("POST", "/leads", { body: lead });
+}
+
+export async function signIn(password: string): Promise<void> {
+  await send("POST", "/session", { body: { password } });
 }
