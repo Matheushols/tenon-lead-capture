@@ -6,19 +6,23 @@ type Props = {
   hint?: string;
   type?: "text" | "email" | "password";
   autoComplete?: string;
+  errors?: string[];
   /** With a number of rows, the field accepts several lines. */
   rows?: number;
 };
 
-export function Field({ label, hint, type = "text", rows, ...props }: Props) {
+export function Field({ label, hint, type = "text", rows, errors = [], ...props }: Props) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const invalid = errors.length > 0;
   const control = {
     ...props,
     id,
-    "aria-describedby": hint ? hintId : undefined,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": [invalid && errorId, hint && hintId].filter(Boolean).join(" ") || undefined,
     className:
-      "mt-2 block w-full rounded-sm border border-edge bg-white px-4 py-3 text-lg outline-offset-2",
+      "mt-2 block w-full rounded-sm border border-edge bg-white px-4 py-3 text-lg outline-offset-2 aria-invalid:border-2 aria-invalid:border-alarm",
   };
 
   return (
@@ -32,6 +36,11 @@ export function Field({ label, hint, type = "text", rows, ...props }: Props) {
         </p>
       )}
       {rows ? <textarea {...control} rows={rows} /> : <input {...control} type={type} />}
+      {invalid && (
+        <p id={errorId} className="mt-2 font-medium text-alarm">
+          {errors.join(". ")}
+        </p>
+      )}
     </div>
   );
 }

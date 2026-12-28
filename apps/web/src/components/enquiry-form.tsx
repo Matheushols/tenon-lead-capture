@@ -2,34 +2,54 @@
 
 import { createLead } from "@tenon/contracts";
 import { type FormEvent, useState } from "react";
+import { flushSync } from "react-dom";
+import { z } from "zod";
 import { ApiError, sendEnquiry } from "@/lib/api";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "./button";
 import { Field } from "./field";
 
+type FieldErrors = Partial<Record<string, string[]>>;
 type State = "editing" | "sending" | "sent";
 
 export function EnquiryForm() {
   const hydrated = useHydrated();
   const [state, setState] = useState<State>("editing");
   const [failure, setFailure] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  function showFieldErrors(form: HTMLFormElement, found: FieldErrors) {
+    // Drawn before moving the focus, so that a screen reader announces the field with its error.
+    flushSync(() => {
+      setErrors(found);
+      setFailure("Some fields need attention.");
+      setState("editing");
+    });
+    form.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state === "sending") return;
 
-    const lead = createLead.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+    const form = event.currentTarget;
+    const lead = createLead.safeParse(Object.fromEntries(new FormData(form)));
     if (!lead.success) {
-      setFailure(lead.error.issues.map((issue) => issue.message).join(". "));
+      showFieldErrors(form, z.flattenError(lead.error).fieldErrors);
       return;
     }
 
     setFailure("");
+    setErrors({});
     setState("sending");
     try {
       await sendEnquiry(lead.data);
       setState("sent");
     } catch (error) {
+      if (error instanceof ApiError && Object.keys(error.errors).length > 0) {
+        showFieldErrors(form, error.errors);
+        return;
+      }
       setFailure(error instanceof ApiError ? error.message : "Something went wrong.");
       setState("editing");
     }
@@ -38,12 +58,23 @@ export function EnquiryForm() {
   if (state === "sent") return <p role="status">Your enquiry was sent.</p>;
 
   return (
-    <form method="post" noValidate onSubmit={(event) => void submit(event)} className="space-y-7">
-      <Field label="Name" name="name" autoComplete="name" />
-      <Field label="Email" name="email" type="email" autoComplete="email" />
+    <form
+      method="post"
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      onChange={(event) => {
+        // The message goes away as soon as the visitor works on the field.
+        const { name } = event.target as Partial<HTMLInputElement>;
+        if (name && errors[name]) setErrors({ ...errors, [name]: undefined });
+      }}
+      className="space-y-7"
+    >
+      <Field label="Name" name="name" autoComplete="name" errors={errors.name} />
+      <Field label="Email" name="email" type="email" autoComplete="email" errors={errors.email} />
       <Field
         label="Message"
         name="message"
+        errors={errors.message}
         rows={6}
         hint="What is the piece, how old is it, and what needs repair?"
       />
