@@ -10,10 +10,15 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && prettier --check . --log-level warn",
+    "format": "prettier --write . --log-level warn"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "typescript": "^6.0.3"
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }
