@@ -91,6 +91,13 @@ export function AdminView() {
     });
   };
 
+  // Good news steps aside, because it covers part of the table. A failure stays until the next action.
+  useEffect(() => {
+    if (!notice || notice.failed) return;
+    const timer = setTimeout(() => setNotice(undefined), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   async function leave() {
     try {
       await signOut();
