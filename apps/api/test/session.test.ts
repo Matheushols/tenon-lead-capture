@@ -69,3 +69,37 @@ describe("an open session", () => {
     expect((await check("other=1")).status).toBe(401);
   });
 });
+
+describe("guessing the password", () => {
+  const guess = (typed: string, address: string) =>
+    send("POST", "/api/session", {
+      body: { password: typed },
+      headers: { "X-Forwarded-For": address },
+    });
+
+  test("L10: the sixth attempt has to wait, even with the right password", async () => {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      expect((await guess("dovetail", "10.0.0.1")).status).toBe(401);
+    }
+
+    const sixth = await guess(password, "10.0.0.1");
+
+    expect(sixth.status).toBe(429);
+    expect(Number(sixth.headers.get("retry-after"))).toBeGreaterThan(14 * 60);
+    expect((await guess(password, "10.0.0.2")).status).toBe(204);
+  });
+
+  test("a forged address does not give more attempts", async () => {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await guess("dovetail", `10.9.9.${attempt}, 10.0.0.1`);
+    }
+
+    expect((await guess("dovetail", "10.9.9.6, 10.0.0.1")).status).toBe(429);
+  });
+
+  test("signing in correctly starts the count again", async () => {
+    for (const typed of ["a", "b", "c", "d", password, "e", "f"]) await guess(typed, "10.0.0.1");
+
+    expect((await guess(password, "10.0.0.1")).status).toBe(204);
+  });
+});

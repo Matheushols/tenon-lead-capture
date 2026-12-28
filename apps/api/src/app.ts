@@ -25,6 +25,8 @@ export function createApp(dependencies: Dependencies): Express {
   const app = express();
   app.disable("x-powered-by");
   app.disable("etag");
+  // The web application is the only hop in front, and adds the address of the visitor.
+  app.set("trust proxy", 1);
   app.use(logRequests(log));
   app.use((_request, response, next) => {
     // Answers can hold personal data, so no browser or proxy keeps them.
