@@ -15,10 +15,12 @@
     "format": "prettier --write . --log-level warn",
     "test": "npm run test --workspaces --if-present",
     "migrate": "npm run migrate -w @tenon/api",
-    "admin:password": "npm run admin:password -w @tenon/api"
+    "admin:password": "npm run admin:password -w @tenon/api",
+    "dev": "concurrently --kill-others --names api,web \"npm run dev -w @tenon/api\" \"npm run dev -w @tenon/web\""
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
