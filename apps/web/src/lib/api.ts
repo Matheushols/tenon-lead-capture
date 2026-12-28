@@ -67,3 +67,7 @@ export async function listEnquiries(): Promise<LeadList> {
 export async function changeStatus({ id }: Lead, status: LeadStatus): Promise<Lead> {
   return (await (await send("PATCH", `/leads/${id}`, { body: { status } })).json()) as Lead;
 }
+
+export async function deleteEnquiry({ id }: Lead): Promise<void> {
+  await send("DELETE", `/leads/${id}`);
+}

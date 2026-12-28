@@ -13,12 +13,13 @@ type Props = {
   /** The enquiry with an action in progress. */
   busyId: string | undefined;
   onChange: (lead: Lead, status: LeadStatus) => void;
+  onDelete: (lead: Lead) => void;
 };
 
 const action =
   "rounded-sm border border-edge bg-white px-3 py-2 font-medium whitespace-nowrap hover:border-ink aria-disabled:cursor-progress aria-disabled:text-muted";
 
-export function LeadTable({ leads, busyId, onChange }: Props) {
+export function LeadTable({ leads, busyId, onChange, onDelete }: Props) {
   if (leads.length === 0) {
     return (
       <div className="border-y border-line py-16 text-center">
@@ -58,14 +59,24 @@ export function LeadTable({ leads, busyId, onChange }: Props) {
               <StatusLabel status={lead.status} />
             </td>
             <td>
-              <button
-                className={action}
-                aria-disabled={busyId === lead.id || undefined}
-                aria-label={`${nextStep[lead.status].label}, enquiry from ${lead.name}`}
-                onClick={() => onChange(lead, nextStep[lead.status].status)}
-              >
-                {nextStep[lead.status].label}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={action}
+                  aria-disabled={busyId === lead.id || undefined}
+                  aria-label={`${nextStep[lead.status].label}, enquiry from ${lead.name}`}
+                  onClick={() => onChange(lead, nextStep[lead.status].status)}
+                >
+                  {nextStep[lead.status].label}
+                </button>
+                <button
+                  className={action}
+                  aria-disabled={busyId === lead.id || undefined}
+                  aria-label={`Delete enquiry from ${lead.name}`}
+                  onClick={() => busyId !== lead.id && onDelete(lead)}
+                >
+                  Delete
+                </button>
+              </div>
             </td>
           </tr>
         ))}

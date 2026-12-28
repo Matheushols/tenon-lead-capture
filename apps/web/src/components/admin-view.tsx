@@ -2,9 +2,17 @@
 
 import type { Lead, LeadStatus } from "@tenon/contracts";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, changeStatus, errorMessage, listEnquiries, signOut } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ApiError,
+  changeStatus,
+  deleteEnquiry,
+  errorMessage,
+  listEnquiries,
+  signOut,
+} from "@/lib/api";
 import { Button } from "./button";
+import { DeleteDialog } from "./delete-dialog";
 import { LeadTable } from "./lead-table";
 import { Notice, type NoticeContent } from "./notice";
 import { Wordmark } from "./wordmark";
@@ -15,6 +23,8 @@ export function AdminView() {
   const [leads, setLeads] = useState<Lead[]>();
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState<NoticeContent>();
+  const [deleting, setDeleting] = useState<Lead>();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [busyId, setBusyId] = useState<string>();
 
   /** An expired session leads back to the sign-in page. Any other error is shown. */
@@ -70,6 +80,17 @@ export function AdminView() {
       setNotice({ text: `The enquiry from ${lead.name} is marked as ${status}.` });
     });
 
+  const confirmDeletion = (lead: Lead) => {
+    setDeleting(undefined);
+    // The button that had the focus goes away with its row.
+    heading.current?.focus();
+    void act(lead, async () => {
+      await deleteEnquiry(lead);
+      forget(lead);
+      setNotice({ text: `The enquiry from ${lead.name} was deleted.` });
+    });
+  };
+
   async function leave() {
     try {
       await signOut();
@@ -91,7 +112,13 @@ export function AdminView() {
         </button>
       </header>
       <main className="mx-auto max-w-7xl px-6 pt-10 pb-28 sm:px-10">
-        <h1 className="text-4xl font-semibold tracking-tight">Enquiries</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="outline-none text-4xl font-semibold tracking-tight"
+        >
+          Enquiries
+        </h1>
         <p role="alert" className="mt-6 font-medium text-alarm empty:hidden">
           {failure}
         </p>
@@ -101,6 +128,7 @@ export function AdminView() {
               leads={leads}
               busyId={busyId}
               onChange={(lead, status) => void change(lead, status)}
+              onDelete={setDeleting}
             />
           ) : failure ? (
             <Button onClick={() => void load()}>Try again</Button>
@@ -111,6 +139,13 @@ export function AdminView() {
           )}
         </div>
       </main>
+      {deleting && (
+        <DeleteDialog
+          lead={deleting}
+          onCancel={() => setDeleting(undefined)}
+          onConfirm={() => confirmDeletion(deleting)}
+        />
+      )}
       <Notice notice={notice} />
     </>
   );
