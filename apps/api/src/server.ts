@@ -1,7 +1,17 @@
 import { createApp } from "./app.ts";
+import { type Config, readConfig } from "./config.ts";
 
-const port = 4000;
+function configOrExit(): Config {
+  try {
+    return readConfig(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
 
-createApp().listen(port, () => {
-  console.log(`API listening on port ${port}`);
+const config = configOrExit();
+
+createApp().listen(config.port, () => {
+  console.log(`API listening on port ${config.port}`);
 });
