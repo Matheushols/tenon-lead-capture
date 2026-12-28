@@ -14,7 +14,8 @@
     "lint": "eslint . && prettier --check . --log-level warn",
     "format": "prettier --write . --log-level warn",
     "test": "npm run test --workspaces --if-present",
-    "migrate": "npm run migrate -w @tenon/api"
+    "migrate": "npm run migrate -w @tenon/api",
+    "admin:password": "npm run admin:password -w @tenon/api"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

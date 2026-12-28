@@ -8,7 +8,8 @@
     "start": "node --env-file-if-exists=.env src/server.ts",
     "typecheck": "tsc",
     "test": "vitest run",
-    "migrate": "node --env-file-if-exists=.env src/db/migrate.command.ts"
+    "migrate": "node --env-file-if-exists=.env src/db/migrate.command.ts",
+    "admin:password": "node src/session/password.command.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
