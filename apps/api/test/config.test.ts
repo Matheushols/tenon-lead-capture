@@ -4,11 +4,16 @@ import { hashPassword } from "../src/session/password.ts";
 
 const valid = {
   DATABASE_URL: "postgres://tenon:secret@localhost:5432/tenon",
+  PUBLIC_ORIGIN: "http://localhost:3000/",
   ADMIN_PASSWORD_HASH: await hashPassword("mortise and tenon"),
 };
 
 test("what is left out has a safe default", () => {
-  expect(readConfig(valid)).toMatchObject({ port: 4000, secureCookie: true });
+  expect(readConfig(valid)).toMatchObject({
+    port: 4000,
+    secureCookie: true,
+    publicOrigin: "http://localhost:3000",
+  });
 });
 
 test("every invalid variable is named, without showing its value", () => {

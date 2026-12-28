@@ -11,6 +11,7 @@ export const enquiry = {
 };
 
 export const password = "mortise and tenon";
+export const publicOrigin = "http://localhost:3000";
 const passwordHash = await hashPassword(password);
 
 type Options = { body?: unknown; headers?: Record<string, string> };
@@ -18,7 +19,13 @@ type Options = { body?: unknown; headers?: Record<string, string> };
 /** Starts the API, with its own counters, and returns a function that sends requests to it. */
 export async function startApi(database: Database) {
   const url = await serve(
-    createApp({ database, passwordHash, secureCookie: false, log: () => undefined }),
+    createApp({
+      database,
+      passwordHash,
+      publicOrigin,
+      secureCookie: false,
+      log: () => undefined,
+    }),
   );
 
   return function send(method: string, path: string, { body, headers }: Options = {}) {

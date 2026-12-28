@@ -10,6 +10,9 @@ const schema = databaseSchema.extend({
   ADMIN_PASSWORD_HASH: z
     .string("generate it with: npm run admin:password")
     .refine(isPasswordHash, "generate it with: npm run admin:password"),
+  PUBLIC_ORIGIN: z
+    .url({ protocol: /^https?$/, error: "expected the address of the site" })
+    .transform((url) => new URL(url).origin),
   // Safe unless someone decides otherwise, as the examples for local use do.
   COOKIE_SECURE: z.stringbool().default(true),
 });
@@ -18,6 +21,7 @@ export type Config = {
   port: number;
   databaseUrl: string;
   passwordHash: string;
+  publicOrigin: string;
   secureCookie: boolean;
 };
 
@@ -30,6 +34,7 @@ export function readConfig(environment: Environment): Config {
     port: env.PORT,
     databaseUrl: env.DATABASE_URL,
     passwordHash: env.ADMIN_PASSWORD_HASH,
+    publicOrigin: env.PUBLIC_ORIGIN,
     secureCookie: env.COOKIE_SECURE,
   };
 }

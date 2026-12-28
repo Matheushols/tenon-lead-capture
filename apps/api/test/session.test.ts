@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
-import { cookieOf, password, problemOf, startApi } from "./client.ts";
+import { cookieOf, password, problemOf, publicOrigin, startApi } from "./client.ts";
 import { createTestDatabase } from "./database.ts";
 
 const database = await createTestDatabase();
@@ -102,4 +102,13 @@ describe("guessing the password", () => {
 
     expect((await guess(password, "10.0.0.1")).status).toBe(204);
   });
+});
+
+test("L11: a change sent by another site is refused", async () => {
+  const from = async (origin: string) =>
+    (await send("POST", "/api/session", { body: { password }, headers: { origin } })).status;
+
+  expect(await from("https://elsewhere.example")).toBe(403);
+  expect(await from("null")).toBe(403);
+  expect(await from(publicOrigin)).toBe(204);
 });
