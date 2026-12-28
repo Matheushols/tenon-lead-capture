@@ -20,5 +20,13 @@ export function sessionService(sessions: SessionRepository, passwordHash: string
       await sessions.insert(hashToken(token), SESSION_HOURS);
       return token;
     },
+
+    async isOpen(token: string): Promise<boolean> {
+      return sessions.isOpen(hashToken(token));
+    },
+
+    async signOut(token: string): Promise<void> {
+      await sessions.remove(hashToken(token));
+    },
   };
 }

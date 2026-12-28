@@ -1,9 +1,8 @@
 import { signIn } from "@tenon/contracts";
 import { type CookieOptions, Router } from "express";
 import { validBody } from "../http/validate.ts";
+import { requireSession, SESSION_COOKIE, sessionToken } from "./require-session.ts";
 import { SESSION_HOURS, type SessionService } from "./service.ts";
-
-export const SESSION_COOKIE = "tenon_session";
 
 export function sessionRoutes(sessions: SessionService, secureCookie: boolean): Router {
   const router = Router();
@@ -16,6 +15,15 @@ export function sessionRoutes(sessions: SessionService, secureCookie: boolean): 
       .cookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_HOURS * 60 * 60 * 1000 })
       .status(204)
       .end();
+  });
+
+  router.get("/", requireSession(sessions), (_request, response) => {
+    response.status(204).end();
+  });
+
+  router.delete("/", requireSession(sessions), async (request, response) => {
+    await sessions.signOut(sessionToken(request));
+    response.clearCookie(SESSION_COOKIE, cookie).status(204).end();
   });
 
   return router;

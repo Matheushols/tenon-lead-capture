@@ -45,3 +45,30 @@ describe("signing in", () => {
     expect((await problemOf(response)).title).toBe("The password is not correct");
   });
 });
+
+describe("an open session", () => {
+  const check = (cookie: string) => send("GET", "/api/session", { headers: { cookie } });
+
+  test("L09: signing out cancels the session, not only the cookie", async () => {
+    const cookie = cookieOf(await signIn(password));
+    expect((await check(cookie)).status).toBe(204);
+
+    const response = await send("DELETE", "/api/session", { headers: { cookie } });
+
+    expect(response.status).toBe(204);
+    expect((await check(cookie)).status).toBe(401);
+  });
+
+  test("a session expires", async () => {
+    const cookie = cookieOf(await signIn(password));
+
+    await database.query("UPDATE sessions SET expires_at = now()");
+
+    expect((await check(cookie)).status).toBe(401);
+  });
+
+  test("an unknown or missing cookie is refused", async () => {
+    expect((await check("tenon_session=invented")).status).toBe(401);
+    expect((await check("other=1")).status).toBe(401);
+  });
+});

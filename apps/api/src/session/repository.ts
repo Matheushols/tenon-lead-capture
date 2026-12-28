@@ -12,5 +12,17 @@ export function sessionRepository(database: Database) {
         [tokenHash, hours],
       );
     },
+
+    async isOpen(tokenHash: string): Promise<boolean> {
+      const { rowCount } = await database.query(
+        "SELECT 1 FROM sessions WHERE token_hash = $1 AND expires_at > now()",
+        [tokenHash],
+      );
+      return rowCount === 1;
+    },
+
+    async remove(tokenHash: string): Promise<void> {
+      await database.query("DELETE FROM sessions WHERE token_hash = $1", [tokenHash]);
+    },
   };
 }
