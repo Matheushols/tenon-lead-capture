@@ -1,17 +1,26 @@
 import { z } from "zod";
 
-const schema = z.object({
+const databaseSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "expected postgres://..." }),
+});
+
+const schema = databaseSchema.extend({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 });
 
-export type Config = { port: number };
+export type Config = { port: number; databaseUrl: string };
 
 type Environment = Record<string, string | undefined>;
 
 /** Reads the environment, or throws an error that names every variable to correct. */
 export function readConfig(environment: Environment): Config {
   const env = parse(schema, environment);
-  return { port: env.PORT };
+  return { port: env.PORT, databaseUrl: env.DATABASE_URL };
+}
+
+/** For the commands that only need the database. */
+export function readDatabaseUrl(environment: Environment): string {
+  return parse(databaseSchema, environment).DATABASE_URL;
 }
 
 function parse<T extends z.ZodType>(schema: T, environment: Environment): z.output<T> {
