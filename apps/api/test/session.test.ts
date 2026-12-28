@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
-import { password, problemOf, startApi } from "./client.ts";
+import { cookieOf, password, problemOf, startApi } from "./client.ts";
 import { createTestDatabase } from "./database.ts";
 
 const database = await createTestDatabase();
@@ -14,9 +14,6 @@ beforeEach(async () => {
 });
 
 const signIn = (typed: string) => send("POST", "/api/session", { body: { password: typed } });
-
-/** The part of the cookie that the browser sends back. */
-const cookieOf = (response: Response) => response.headers.getSetCookie()[0]!.split(";")[0]!;
 
 describe("signing in", () => {
   test("the right password opens a session that scripts cannot read", async () => {

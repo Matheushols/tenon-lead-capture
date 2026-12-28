@@ -30,6 +30,18 @@ export async function startApi(database: Database) {
   };
 }
 
+/** The same, already signed in. */
+export async function startApiAsAdmin(database: Database) {
+  const send = await startApi(database);
+  const cookie = cookieOf(await send("POST", "/api/session", { body: { password } }));
+
+  return (method: string, path: string, { body, headers }: Options = {}) =>
+    send(method, path, { body, headers: { cookie, ...headers } });
+}
+
+/** The part of the cookie that the browser sends back. */
+export const cookieOf = (response: Response) => response.headers.getSetCookie()[0]!.split(";")[0]!;
+
 export async function problemOf(response: Response): Promise<Problem> {
   return (await response.json()) as Problem;
 }

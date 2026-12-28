@@ -1,11 +1,11 @@
 import { changeLead, createLead } from "@tenon/contracts";
-import { type Request, Router } from "express";
+import { type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
 import { validBody } from "../http/validate.ts";
 import type { LeadService } from "./service.ts";
 
-export function leadRoutes(leads: LeadService): Router {
+export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Router {
   const router = Router();
 
   router.post("/", async (request, response) => {
@@ -13,6 +13,9 @@ export function leadRoutes(leads: LeadService): Router {
     // Without the identifier: the visitor has no use for it.
     response.status(201).json({ received: true });
   });
+
+  // Everything below shows or changes personal data.
+  router.use(adminOnly);
 
   router.get("/", async (_request, response) => {
     response.json(await leads.list());

@@ -1,17 +1,17 @@
 import type { LeadList } from "@tenon/contracts";
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
-import { enquiry, problemOf, startApi } from "./client.ts";
+import { enquiry, problemOf, startApi, startApiAsAdmin } from "./client.ts";
 import { createTestDatabase } from "./database.ts";
 
 const database = await createTestDatabase();
 await migrate(database);
 
-let send: Awaited<ReturnType<typeof startApi>>;
+let send: Awaited<ReturnType<typeof startApiAsAdmin>>;
 
 beforeEach(async () => {
   await database.query("TRUNCATE leads");
-  send = await startApi(database);
+  send = await startApiAsAdmin(database);
 });
 
 const saved = async () => (await database.query<{ status: string }>("SELECT * FROM leads")).rows;
@@ -139,4 +139,16 @@ describe("deleting", () => {
     expect((await send("DELETE", `/api/leads/${id}`)).status).toBe(404);
     expect(await saved()).toMatchObject([{ name: "Another person" }]);
   });
+});
+
+test("L05: reading, changing and deleting need a session", async () => {
+  const id = await insert(enquiry.name);
+  const visitor = await startApi(database);
+
+  expect((await visitor("GET", "/api/leads")).status).toBe(401);
+  expect(
+    (await visitor("PATCH", `/api/leads/${id}`, { body: { status: "contacted" } })).status,
+  ).toBe(401);
+  expect((await visitor("DELETE", `/api/leads/${id}`)).status).toBe(401);
+  expect(await saved()).toMatchObject([{ status: "new" }]);
 });

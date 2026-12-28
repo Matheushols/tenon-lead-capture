@@ -6,6 +6,7 @@ import { leadRepository } from "./leads/repository.ts";
 import { leadRoutes } from "./leads/routes.ts";
 import { leadService } from "./leads/service.ts";
 import { sessionRepository } from "./session/repository.ts";
+import { requireSession } from "./session/require-session.ts";
 import { sessionRoutes } from "./session/routes.ts";
 import { sessionService } from "./session/service.ts";
 
@@ -36,7 +37,7 @@ export function createApp(dependencies: Dependencies): Express {
     response.json({ status: "ok" });
   });
   app.use("/api/session", sessionRoutes(sessions, secureCookie));
-  app.use("/api/leads", leadRoutes(leads));
+  app.use("/api/leads", leadRoutes(leads, requireSession(sessions)));
 
   app.use(notFound);
   app.use(answerErrors);
