@@ -1,3 +1,4 @@
+import { EnquiryForm } from "@/components/enquiry-form";
 import { JointLayout } from "@/components/joint-layout";
 
 export default function EnquiryPage() {
@@ -11,7 +12,7 @@ export default function EnquiryPage() {
         </p>
       }
     >
-      <p>The enquiry form will be here.</p>
+      <EnquiryForm />
     </JointLayout>
   );
 }
