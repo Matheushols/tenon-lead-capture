@@ -12,5 +12,9 @@ export function leadRoutes(leads: LeadService): Router {
     response.status(201).json({ received: true });
   });
 
+  router.get("/", async (_request, response) => {
+    response.json(await leads.list());
+  });
+
   return router;
 }

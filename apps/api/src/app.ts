@@ -11,7 +11,13 @@ export type Dependencies = { database: Database; log: (line: string) => void };
 export function createApp({ database, log }: Dependencies): Express {
   const app = express();
   app.disable("x-powered-by");
+  app.disable("etag");
   app.use(logRequests(log));
+  app.use((_request, response, next) => {
+    // Answers can hold personal data, so no browser or proxy keeps them.
+    response.set("Cache-Control", "no-store");
+    next();
+  });
   app.use(express.json({ limit: "16kb" }));
 
   app.get("/api/health", (_request, response) => {

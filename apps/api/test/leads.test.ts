@@ -1,3 +1,4 @@
+import type { LeadList } from "@tenon/contracts";
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
 import { enquiry, problemOf, startApi } from "./client.ts";
@@ -61,5 +62,39 @@ describe("receiving", () => {
     expect((await post({ message: "🪑".repeat(5) })).status).toBe(400);
     expect((await post({ message: "🪑".repeat(10) })).status).toBe(201);
     expect((await post({ message: "A message with \0 inside" })).status).toBe(400);
+  });
+});
+
+async function list(): Promise<LeadList> {
+  return (await (await send("GET", "/api/leads")).json()) as LeadList;
+}
+
+async function insert(name: string, createdAt = "2027-03-16T13:05:00Z"): Promise<string> {
+  const { rows } = await database.query<{ id: string }>(
+    `INSERT INTO leads (name, email, message, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $4) RETURNING id`,
+    [name, enquiry.email, enquiry.message, createdAt],
+  );
+  return rows[0]!.id;
+}
+
+describe("listing", () => {
+  test("the newest enquiries come first", async () => {
+    await insert("Oldest", "2027-01-01T10:00:00Z");
+    await insert("Newest", "2027-03-01T10:00:00Z");
+    await insert("Middle", "2027-02-01T10:00:00Z");
+
+    expect((await list()).items.map((lead) => lead.name)).toEqual(["Newest", "Middle", "Oldest"]);
+  });
+
+  test("an enquiry has the agreed shape, and is not kept by the browser", async () => {
+    const id = await insert(enquiry.name);
+
+    const response = await send("GET", "/api/leads");
+
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      items: [{ id, ...enquiry, status: "new", createdAt: "2027-03-16T13:05:00.000Z" }],
+    });
   });
 });
