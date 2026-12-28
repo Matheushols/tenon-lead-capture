@@ -48,8 +48,8 @@ async function readProblem(response: Response): Promise<Problem | undefined> {
   return (await response.json().catch(() => undefined)) as Problem | undefined;
 }
 
-export async function sendEnquiry(lead: CreateLead): Promise<void> {
-  await send("POST", "/leads", { body: lead });
+export async function sendEnquiry(lead: CreateLead, key: string): Promise<void> {
+  await send("POST", "/leads", { body: lead, headers: { "Idempotency-Key": key } });
 }
 
 export async function signIn(password: string): Promise<void> {

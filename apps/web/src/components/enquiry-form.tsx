@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 import { ApiError, errorMessage, sendEnquiry } from "@/lib/api";
+import { submissionKeys } from "@/lib/submission-key";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -16,6 +17,7 @@ type State = "editing" | "sending";
 export function EnquiryForm() {
   const router = useRouter();
   const hydrated = useHydrated();
+  const [keyFor] = useState(submissionKeys);
   const [state, setState] = useState<State>("editing");
   const [failure, setFailure] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -45,7 +47,7 @@ export function EnquiryForm() {
     setErrors({});
     setState("sending");
     try {
-      await sendEnquiry(lead.data);
+      await sendEnquiry(lead.data, keyFor(lead.data));
       // Still "sending", so that nothing can be sent again while the next page opens.
       router.push("/thank-you");
     } catch (error) {

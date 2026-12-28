@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function failureWhen(answer: () => Promise<Response>): Promise<ApiError> {
   vi.stubGlobal("fetch", vi.fn(answer));
-  return sendEnquiry(enquiry).then(
+  return sendEnquiry(enquiry, "a-key").then(
     () => expect.unreachable("the request should fail"),
     (error: ApiError) => error,
   );

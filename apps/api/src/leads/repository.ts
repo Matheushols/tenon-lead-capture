@@ -11,12 +11,27 @@ const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISO
 
 export function leadRepository(database: Database) {
   return {
-    async insert({ name, email, message }: CreateLead): Promise<void> {
-      await database.query("INSERT INTO leads (name, email, message) VALUES ($1, $2, $3)", [
-        name,
-        email,
-        message,
-      ]);
+    /** Returns false when an enquiry with this key already exists. */
+    async insert(
+      { name, email, message }: CreateLead,
+      key: string | undefined,
+      contentHash: string,
+    ): Promise<boolean> {
+      const { rowCount } = await database.query(
+        `INSERT INTO leads (name, email, message, idempotency_key, content_hash)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (idempotency_key) DO NOTHING`,
+        [name, email, message, key, contentHash],
+      );
+      return rowCount === 1;
+    },
+
+    async contentHashOf(key: string): Promise<string | undefined> {
+      const { rows } = await database.query<{ hash: string }>(
+        "SELECT content_hash AS hash FROM leads WHERE idempotency_key = $1",
+        [key],
+      );
+      return rows[0]?.hash;
     },
 
     async newest(limit: number): Promise<Lead[]> {

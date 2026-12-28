@@ -9,7 +9,8 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   const router = Router();
 
   router.post("/", async (request, response) => {
-    await leads.receive(validBody(createLead, request.body));
+    const lead = validBody(createLead, request.body);
+    await leads.receive(lead, idempotencyKey(request));
     // Without the identifier: the visitor has no use for it.
     response.status(201).json({ received: true });
   });
@@ -33,6 +34,13 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   });
 
   return router;
+}
+
+/** Optional: the form always sends it, and other clients may choose not to. */
+function idempotencyKey(request: Request): string | undefined {
+  const key = z.uuid().optional().safeParse(request.get("Idempotency-Key"));
+  if (!key.success) throw new HttpError(400, "The Idempotency-Key must be a UUID");
+  return key.data;
 }
 
 /** An identifier in another format cannot belong to any enquiry. */

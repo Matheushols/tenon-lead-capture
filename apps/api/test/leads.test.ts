@@ -78,6 +78,38 @@ async function insert(name: string, createdAt = "2026-03-16T13:05:00Z"): Promise
   return rows[0]!.id;
 }
 
+describe("receiving the same submission again", () => {
+  const key = "5a0c9a0e-6a55-4f0f-9f6c-0d1c0b6a7c11";
+  const post = (change: object = {}, headers = { "Idempotency-Key": key }) =>
+    send("POST", "/api/leads", { body: { ...enquiry, ...change }, headers });
+
+  test("L13: five at once create one enquiry", async () => {
+    const responses = await Promise.all([post(), post(), post(), post(), post()]);
+
+    expect(responses.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
+    expect(await saved()).toHaveLength(1);
+  });
+
+  test("L14: the same key with different content is refused", async () => {
+    await post();
+
+    expect((await post({ message: "Another message altogether" })).status).toBe(422);
+    expect(await saved()).toMatchObject([enquiry]);
+  });
+
+  test("two people can send the same content, and the key can be left out", async () => {
+    const without = () => send("POST", "/api/leads", { body: enquiry });
+    await without();
+    await without();
+
+    expect(await saved()).toHaveLength(2);
+  });
+
+  test("a key in another format is refused", async () => {
+    expect((await post({}, { "Idempotency-Key": "abc" })).status).toBe(400);
+  });
+});
+
 describe("listing", () => {
   test("the newest enquiries come first", async () => {
     await insert("Oldest", "2027-01-01T10:00:00Z");
