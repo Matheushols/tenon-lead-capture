@@ -1,11 +1,24 @@
-import type { Lead } from "@tenon/contracts";
+import type { Lead, LeadStatus } from "@tenon/contracts";
 import { StatusLabel } from "./status-label";
+
+const nextStep = {
+  new: { label: "Mark as contacted", status: "contacted" },
+  contacted: { label: "Mark as new", status: "new" },
+} as const;
 
 const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
-type Props = { leads: Lead[] };
+type Props = {
+  leads: Lead[];
+  /** The enquiry with an action in progress. */
+  busyId: string | undefined;
+  onChange: (lead: Lead, status: LeadStatus) => void;
+};
 
-export function LeadTable({ leads }: Props) {
+const action =
+  "rounded-sm border border-edge bg-white px-3 py-2 font-medium whitespace-nowrap hover:border-ink aria-disabled:cursor-progress aria-disabled:text-muted";
+
+export function LeadTable({ leads, busyId, onChange }: Props) {
   if (leads.length === 0) {
     return (
       <div className="border-y border-line py-16 text-center">
@@ -23,6 +36,7 @@ export function LeadTable({ leads }: Props) {
           <th scope="col">Message</th>
           <th scope="col">Received</th>
           <th scope="col">Status</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -42,6 +56,16 @@ export function LeadTable({ leads }: Props) {
             </td>
             <td>
               <StatusLabel status={lead.status} />
+            </td>
+            <td>
+              <button
+                className={action}
+                aria-disabled={busyId === lead.id || undefined}
+                aria-label={`${nextStep[lead.status].label}, enquiry from ${lead.name}`}
+                onClick={() => onChange(lead, nextStep[lead.status].status)}
+              >
+                {nextStep[lead.status].label}
+              </button>
             </td>
           </tr>
         ))}

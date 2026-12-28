@@ -1,11 +1,12 @@
 "use client";
 
-import type { Lead } from "@tenon/contracts";
+import type { Lead, LeadStatus } from "@tenon/contracts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, errorMessage, listEnquiries, signOut } from "@/lib/api";
+import { ApiError, changeStatus, errorMessage, listEnquiries, signOut } from "@/lib/api";
 import { Button } from "./button";
 import { LeadTable } from "./lead-table";
+import { Notice, type NoticeContent } from "./notice";
 import { Wordmark } from "./wordmark";
 
 export function AdminView() {
@@ -13,6 +14,8 @@ export function AdminView() {
   /** Undefined until the first answer. */
   const [leads, setLeads] = useState<Lead[]>();
   const [failure, setFailure] = useState("");
+  const [notice, setNotice] = useState<NoticeContent>();
+  const [busyId, setBusyId] = useState<string>();
 
   /** An expired session leads back to the sign-in page. Any other error is shown. */
   const handleFailure = useCallback(
@@ -39,6 +42,34 @@ export function AdminView() {
     void load();
   }, [load]);
 
+  /** Runs one action on one row, and explains in the notice why it failed. */
+  async function act(lead: Lead, action: () => Promise<void>) {
+    if (busyId) return;
+    setBusyId(lead.id);
+    setNotice(undefined);
+    try {
+      await action();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/admin/sign-in");
+        return;
+      }
+      if (error instanceof ApiError && error.status === 404) forget(lead);
+      setNotice({ text: errorMessage(error), failed: true });
+    } finally {
+      setBusyId(undefined);
+    }
+  }
+
+  const forget = ({ id }: Lead) => setLeads((all) => all?.filter((lead) => lead.id !== id));
+
+  const change = (lead: Lead, status: LeadStatus) =>
+    act(lead, async () => {
+      const changed = await changeStatus(lead, status);
+      setLeads((all) => all?.map((other) => (other.id === lead.id ? changed : other)));
+      setNotice({ text: `The enquiry from ${lead.name} is marked as ${status}.` });
+    });
+
   async function leave() {
     try {
       await signOut();
@@ -59,14 +90,18 @@ export function AdminView() {
           Sign out
         </button>
       </header>
-      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <main className="mx-auto max-w-7xl px-6 pt-10 pb-28 sm:px-10">
         <h1 className="text-4xl font-semibold tracking-tight">Enquiries</h1>
         <p role="alert" className="mt-6 font-medium text-alarm empty:hidden">
           {failure}
         </p>
         <div className="mt-8">
           {leads ? (
-            <LeadTable leads={leads} />
+            <LeadTable
+              leads={leads}
+              busyId={busyId}
+              onChange={(lead, status) => void change(lead, status)}
+            />
           ) : failure ? (
             <Button onClick={() => void load()}>Try again</Button>
           ) : (
@@ -76,6 +111,7 @@ export function AdminView() {
           )}
         </div>
       </main>
+      <Notice notice={notice} />
     </>
   );
 }
