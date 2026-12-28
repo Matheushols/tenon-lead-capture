@@ -1,4 +1,4 @@
-import type { CreateLead, Lead } from "@tenon/contracts";
+import type { CreateLead, Lead, LeadStatus } from "@tenon/contracts";
 import type { Database } from "../db/connection.ts";
 
 export type LeadRepository = ReturnType<typeof leadRepository>;
@@ -25,6 +25,15 @@ export function leadRepository(database: Database) {
         [limit],
       );
       return rows.map(toLead);
+    },
+
+    /** Returns nothing when the enquiry does not exist. */
+    async setStatus(id: string, status: LeadStatus): Promise<Lead | undefined> {
+      const { rows } = await database.query<LeadRow>(
+        `UPDATE leads SET status = $2, updated_at = now() WHERE id = $1 RETURNING ${columns}`,
+        [id, status],
+      );
+      return rows.map(toLead)[0];
     },
   };
 }

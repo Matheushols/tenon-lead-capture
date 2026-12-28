@@ -69,7 +69,7 @@ async function list(): Promise<LeadList> {
   return (await (await send("GET", "/api/leads")).json()) as LeadList;
 }
 
-async function insert(name: string, createdAt = "2027-03-16T13:05:00Z"): Promise<string> {
+async function insert(name: string, createdAt = "2026-03-16T13:05:00Z"): Promise<string> {
   const { rows } = await database.query<{ id: string }>(
     `INSERT INTO leads (name, email, message, created_at, updated_at)
      VALUES ($1, $2, $3, $4, $4) RETURNING id`,
@@ -94,7 +94,38 @@ describe("listing", () => {
 
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
-      items: [{ id, ...enquiry, status: "new", createdAt: "2027-03-16T13:05:00.000Z" }],
+      items: [{ id, ...enquiry, status: "new", createdAt: "2026-03-16T13:05:00.000Z" }],
     });
+  });
+});
+
+const missingId = "0c5b0c0e-3a53-4a7e-8a55-8a3a1f0e6b1d";
+
+describe("changing the status", () => {
+  const change = (id: string, status: string) =>
+    send("PATCH", `/api/leads/${id}`, { body: { status } });
+
+  test("L06: an enquiry moves to contacted and back", async () => {
+    const id = await insert(enquiry.name);
+
+    const contacted = await change(id, "contacted");
+
+    expect(contacted.status).toBe(200);
+    expect(await contacted.json()).toMatchObject({ id, status: "contacted" });
+    const { rows } = await database.query("SELECT updated_at > created_at AS moved FROM leads");
+    expect(rows).toEqual([{ moved: true }]);
+
+    expect(await (await change(id, "new")).json()).toMatchObject({ id, status: "new" });
+  });
+
+  test("L07: a status that does not exist is refused", async () => {
+    const id = await insert(enquiry.name);
+
+    expect((await change(id, "archived")).status).toBe(400);
+  });
+
+  test("an enquiry that does not exist answers 404", async () => {
+    expect((await change(missingId, "new")).status).toBe(404);
+    expect((await change("not-an-identifier", "new")).status).toBe(404);
   });
 });
