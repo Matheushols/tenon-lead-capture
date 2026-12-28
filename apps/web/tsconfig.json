@@ -5,6 +5,9 @@
     "types": ["node"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    // ESLint reports unused names. The files that Next.js generates contain some.
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "jsx": "react-jsx",
     "isolatedModules": true,
     "resolveJsonModule": true,
