@@ -1,6 +1,7 @@
 "use client";
 
 import { createLead } from "@tenon/contracts";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
@@ -10,9 +11,10 @@ import { Button } from "./button";
 import { Field } from "./field";
 
 type FieldErrors = Partial<Record<string, string[]>>;
-type State = "editing" | "sending" | "sent";
+type State = "editing" | "sending";
 
 export function EnquiryForm() {
+  const router = useRouter();
   const hydrated = useHydrated();
   const [state, setState] = useState<State>("editing");
   const [failure, setFailure] = useState("");
@@ -44,7 +46,8 @@ export function EnquiryForm() {
     setState("sending");
     try {
       await sendEnquiry(lead.data);
-      setState("sent");
+      // Still "sending", so that nothing can be sent again while the next page opens.
+      router.push("/thank-you");
     } catch (error) {
       if (error instanceof ApiError && Object.keys(error.errors).length > 0) {
         showFieldErrors(form, error.errors);
@@ -54,8 +57,6 @@ export function EnquiryForm() {
       setState("editing");
     }
   }
-
-  if (state === "sent") return <p role="status">Your enquiry was sent.</p>;
 
   return (
     <form
