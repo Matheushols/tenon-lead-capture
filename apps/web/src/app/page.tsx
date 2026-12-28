@@ -1,7 +1,17 @@
+import { JointLayout } from "@/components/joint-layout";
+
 export default function EnquiryPage() {
   return (
-    <main className="p-8">
-      <h1 className="text-3xl font-semibold">Tenon</h1>
-    </main>
+    <JointLayout
+      title="Tell us about your furniture"
+      introduction={
+        <p>
+          We restore chairs, tables and cabinets. Describe the piece and what has happened to it,
+          and we will answer by email.
+        </p>
+      }
+    >
+      <p>The enquiry form will be here.</p>
+    </JointLayout>
   );
 }
