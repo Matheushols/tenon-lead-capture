@@ -2,13 +2,16 @@ import { changeLead, leadSubmission } from "@tenon/contracts";
 import { type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
+import { createLimiter } from "../http/limit.ts";
 import { validBody } from "../http/validate.ts";
 import type { LeadService } from "./service.ts";
 
 export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Router {
   const router = Router();
+  const submissions = createLimiter(5, 10);
 
   router.post("/", async (request, response) => {
+    submissions.use(request);
     const { website, ...lead } = validBody(leadSubmission, request.body);
     const key = idempotencyKey(request);
     // A bot gets the same answer as everyone, and learns nothing from it.

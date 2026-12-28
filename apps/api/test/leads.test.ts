@@ -69,6 +69,16 @@ describe("receiving", () => {
     expect(await saved()).toHaveLength(1);
   });
 
+  test("L16: the sixth enquiry in 10 minutes has to wait", async () => {
+    for (let count = 1; count <= 5; count++) expect((await post()).status).toBe(201);
+
+    const sixth = await post();
+
+    expect(sixth.status).toBe(429);
+    expect(Number(sixth.headers.get("retry-after"))).toBeGreaterThan(9 * 60);
+    expect(await saved()).toHaveLength(5);
+  });
+
   test("L24: emojis count as one character, and the null character is refused", async () => {
     expect((await post({ message: "🪑".repeat(5) })).status).toBe(400);
     expect((await post({ message: "🪑".repeat(10) })).status).toBe(201);
