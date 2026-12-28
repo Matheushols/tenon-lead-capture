@@ -29,36 +29,58 @@ export function LeadTable({ leads, busyId, onChange, onDelete }: Props) {
     );
   }
 
+  // Below the large size each row is drawn as a card. Changing how a table is displayed hides its
+  // structure from screen readers, so the roles say again what each part is.
   return (
-    <table className="w-full text-left">
-      <thead className="border-b-2 border-ink">
-        <tr className="*:pr-6 *:pb-3 *:font-medium">
-          <th scope="col">From</th>
-          <th scope="col">Message</th>
-          <th scope="col">Received</th>
-          <th scope="col">Status</th>
-          <th scope="col">Actions</th>
+    <table role="table" className="block w-full text-left lg:table">
+      <thead
+        role="rowgroup"
+        className="sr-only border-b-2 border-ink lg:not-sr-only lg:table-header-group"
+      >
+        <tr role="row" className="*:pr-6 *:pb-3 *:font-medium">
+          <th role="columnheader" scope="col">
+            From
+          </th>
+          <th role="columnheader" scope="col">
+            Message
+          </th>
+          <th role="columnheader" scope="col">
+            Received
+          </th>
+          <th role="columnheader" scope="col">
+            Status
+          </th>
+          <th role="columnheader" scope="col">
+            Actions
+          </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup" className="block space-y-4 lg:table-row-group">
         {leads.map((lead) => (
-          <tr key={lead.id} className="border-b border-line align-top *:py-5 *:pr-6">
-            <td className="max-w-60">
+          <tr
+            role="row"
+            key={lead.id}
+            className="block space-y-4 rounded-sm border border-line bg-white p-5 align-top lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:bg-transparent lg:*:py-5 lg:*:pr-6"
+          >
+            <td role="cell" className="block lg:table-cell lg:max-w-60">
               <p className="text-lg font-medium wrap-anywhere">{lead.name}</p>
               <a href={`mailto:${lead.email}`} className="wrap-anywhere text-paint underline">
                 {lead.email}
               </a>
             </td>
-            <td className="max-w-lg leading-relaxed wrap-anywhere whitespace-pre-line">
+            <td
+              role="cell"
+              className="block max-w-lg lg:table-cell leading-relaxed wrap-anywhere whitespace-pre-line"
+            >
               {lead.message}
             </td>
-            <td className="whitespace-nowrap">
+            <td role="cell" className="block whitespace-nowrap lg:table-cell">
               <time dateTime={lead.createdAt}>{date.format(new Date(lead.createdAt))}</time>
             </td>
-            <td>
+            <td role="cell" className="block lg:table-cell">
               <StatusLabel status={lead.status} />
             </td>
-            <td>
+            <td role="cell" className="block lg:table-cell">
               <div className="flex flex-wrap gap-2">
                 <button
                   className={action}
