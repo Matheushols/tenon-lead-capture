@@ -1,0 +1,7 @@
+.git
+**/node_modules
+**/.next
+**/.env
+**/test
+**/e2e
+docs
