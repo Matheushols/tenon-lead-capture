@@ -3,12 +3,12 @@ import { readConfig } from "./config.ts";
 import { connect } from "./db/connection.ts";
 
 async function main() {
-  const config = readConfig(process.env);
-  const database = connect(config.databaseUrl);
+  const { port, databaseUrl, ...settings } = readConfig(process.env);
+  const database = connect(databaseUrl);
   await database.query("SELECT 1");
 
-  const server = createApp({ database, log: console.log }).listen(config.port, () => {
-    console.log(`API listening on port ${config.port}`);
+  const server = createApp({ ...settings, database, log: console.log }).listen(port, () => {
+    console.log(`API listening on port ${port}`);
   });
 
   // Finish the requests in progress, then release the connections.

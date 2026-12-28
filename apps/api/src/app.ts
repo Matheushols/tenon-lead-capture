@@ -5,10 +5,22 @@ import { logRequests } from "./http/request-log.ts";
 import { leadRepository } from "./leads/repository.ts";
 import { leadRoutes } from "./leads/routes.ts";
 import { leadService } from "./leads/service.ts";
+import { sessionRepository } from "./session/repository.ts";
+import { sessionRoutes } from "./session/routes.ts";
+import { sessionService } from "./session/service.ts";
 
-export type Dependencies = { database: Database; log: (line: string) => void };
+export type Dependencies = {
+  database: Database;
+  passwordHash: string;
+  secureCookie: boolean;
+  log: (line: string) => void;
+};
 
-export function createApp({ database, log }: Dependencies): Express {
+export function createApp(dependencies: Dependencies): Express {
+  const { database, passwordHash, secureCookie, log } = dependencies;
+  const sessions = sessionService(sessionRepository(database), passwordHash);
+  const leads = leadService(leadRepository(database));
+
   const app = express();
   app.disable("x-powered-by");
   app.disable("etag");
@@ -23,7 +35,8 @@ export function createApp({ database, log }: Dependencies): Express {
   app.get("/api/health", (_request, response) => {
     response.json({ status: "ok" });
   });
-  app.use("/api/leads", leadRoutes(leadService(leadRepository(database))));
+  app.use("/api/session", sessionRoutes(sessions, secureCookie));
+  app.use("/api/leads", leadRoutes(leads));
 
   app.use(notFound);
   app.use(answerErrors);

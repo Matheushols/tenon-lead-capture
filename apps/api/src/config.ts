@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPasswordHash } from "./session/password.ts";
 
 const databaseSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "expected postgres://..." }),
@@ -6,16 +7,31 @@ const databaseSchema = z.object({
 
 const schema = databaseSchema.extend({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  ADMIN_PASSWORD_HASH: z
+    .string("generate it with: npm run admin:password")
+    .refine(isPasswordHash, "generate it with: npm run admin:password"),
+  // Safe unless someone decides otherwise, as the examples for local use do.
+  COOKIE_SECURE: z.stringbool().default(true),
 });
 
-export type Config = { port: number; databaseUrl: string };
+export type Config = {
+  port: number;
+  databaseUrl: string;
+  passwordHash: string;
+  secureCookie: boolean;
+};
 
 type Environment = Record<string, string | undefined>;
 
 /** Reads the environment, or throws an error that names every variable to correct. */
 export function readConfig(environment: Environment): Config {
   const env = parse(schema, environment);
-  return { port: env.PORT, databaseUrl: env.DATABASE_URL };
+  return {
+    port: env.PORT,
+    databaseUrl: env.DATABASE_URL,
+    passwordHash: env.ADMIN_PASSWORD_HASH,
+    secureCookie: env.COOKIE_SECURE,
+  };
 }
 
 /** For the commands that only need the database. */

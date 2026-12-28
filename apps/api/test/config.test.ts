@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 import { readConfig } from "../src/config.ts";
+import { hashPassword } from "../src/session/password.ts";
 
-const valid = { DATABASE_URL: "postgres://tenon:secret@localhost:5432/tenon" };
+const valid = {
+  DATABASE_URL: "postgres://tenon:secret@localhost:5432/tenon",
+  ADMIN_PASSWORD_HASH: await hashPassword("mortise and tenon"),
+};
 
-test("the port has a default", () => {
-  expect(readConfig(valid).port).toBe(4000);
+test("what is left out has a safe default", () => {
+  expect(readConfig(valid)).toMatchObject({ port: 4000, secureCookie: true });
 });
 
 test("every invalid variable is named, without showing its value", () => {
@@ -13,4 +17,8 @@ test("every invalid variable is named, without showing its value", () => {
   expect(read).toThrow(/PORT/);
   expect(read).toThrow(/DATABASE_URL/);
   expect(read).not.toThrow(/a-secret/);
+});
+
+test("the server does not start without an admin password", () => {
+  expect(() => readConfig({ ...valid, ADMIN_PASSWORD_HASH: "" })).toThrow(/ADMIN_PASSWORD_HASH/);
 });
