@@ -1,6 +1,6 @@
 "use client";
 
-import { createLead } from "@tenon/contracts";
+import { leadSubmission } from "@tenon/contracts";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
@@ -37,7 +37,7 @@ export function EnquiryForm() {
     if (state === "sending") return;
 
     const form = event.currentTarget;
-    const lead = createLead.safeParse(Object.fromEntries(new FormData(form)));
+    const lead = leadSubmission.safeParse(Object.fromEntries(new FormData(form)));
     if (!lead.success) {
       showFieldErrors(form, z.flattenError(lead.error).fieldErrors);
       return;
@@ -81,6 +81,13 @@ export function EnquiryForm() {
         rows={6}
         hint="What is the piece, how old is it, and what needs repair?"
       />
+      {/* A trap for bots. It is out of sight, out of the keyboard order and hidden from screen readers. */}
+      <div aria-hidden="true" className="absolute -left-[9999px]">
+        <label>
+          Leave this empty
+          <input name="website" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
       <p className="text-muted">
         We use your name and email only to answer this enquiry. We do not share them.
       </p>

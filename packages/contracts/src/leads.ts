@@ -16,10 +16,14 @@ export const createLead = z.object({
     .max(2000, "Use up to 2,000 characters"),
 });
 
+/** What the form sends. People do not see the last field, so only a bot fills it in. */
+export const leadSubmission = createLead.extend({ website: z.string().optional() });
+
 export const changeLead = z.object({ status: leadStatus });
 
 export type LeadStatus = z.infer<typeof leadStatus>;
 export type CreateLead = z.infer<typeof createLead>;
+export type LeadSubmission = z.infer<typeof leadSubmission>;
 export type ChangeLead = z.infer<typeof changeLead>;
 
 /** An enquiry, as the administrator receives it. */

@@ -1,4 +1,4 @@
-import { changeLead, createLead } from "@tenon/contracts";
+import { changeLead, leadSubmission } from "@tenon/contracts";
 import { type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
@@ -9,8 +9,10 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   const router = Router();
 
   router.post("/", async (request, response) => {
-    const lead = validBody(createLead, request.body);
-    await leads.receive(lead, idempotencyKey(request));
+    const { website, ...lead } = validBody(leadSubmission, request.body);
+    const key = idempotencyKey(request);
+    // A bot gets the same answer as everyone, and learns nothing from it.
+    if (!website) await leads.receive(lead, key);
     // Without the identifier: the visitor has no use for it.
     response.status(201).json({ received: true });
   });

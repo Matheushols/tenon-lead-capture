@@ -1,4 +1,4 @@
-import type { CreateLead, Lead, LeadList, LeadStatus, Problem } from "@tenon/contracts";
+import type { LeadSubmission, Lead, LeadList, LeadStatus, Problem } from "@tenon/contracts";
 
 /** A request that did not succeed. The message can be shown on the screen. */
 export class ApiError extends Error {
@@ -48,7 +48,7 @@ async function readProblem(response: Response): Promise<Problem | undefined> {
   return (await response.json().catch(() => undefined)) as Problem | undefined;
 }
 
-export async function sendEnquiry(lead: CreateLead, key: string): Promise<void> {
+export async function sendEnquiry(lead: LeadSubmission, key: string): Promise<void> {
   await send("POST", "/leads", { body: lead, headers: { "Idempotency-Key": key } });
 }
 

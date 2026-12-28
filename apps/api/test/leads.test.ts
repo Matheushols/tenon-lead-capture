@@ -58,6 +58,17 @@ describe("receiving", () => {
     expect(await saved()).toMatchObject([{ status: "new" }]);
   });
 
+  test("L15: an enquiry with the trap field filled in is discarded, with the same answer", async () => {
+    const response = await post({ website: "https://spam.example" });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ received: true });
+    expect(await saved()).toEqual([]);
+
+    await post({ website: "" });
+    expect(await saved()).toHaveLength(1);
+  });
+
   test("L24: emojis count as one character, and the null character is refused", async () => {
     expect((await post({ message: "🪑".repeat(5) })).status).toBe(400);
     expect((await post({ message: "🪑".repeat(10) })).status).toBe(201);
