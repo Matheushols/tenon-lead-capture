@@ -24,6 +24,11 @@ export function leadRoutes(leads: LeadService): Router {
     response.json(await leads.changeStatus(id, status));
   });
 
+  router.delete("/:id", async (request, response) => {
+    await leads.remove(leadId(request));
+    response.status(204).end();
+  });
+
   return router;
 }
 

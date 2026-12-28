@@ -129,3 +129,14 @@ describe("changing the status", () => {
     expect((await change("not-an-identifier", "new")).status).toBe(404);
   });
 });
+
+describe("deleting", () => {
+  test("L08: an enquiry is deleted once, and the others stay", async () => {
+    const id = await insert(enquiry.name);
+    await insert("Another person");
+
+    expect((await send("DELETE", `/api/leads/${id}`)).status).toBe(204);
+    expect((await send("DELETE", `/api/leads/${id}`)).status).toBe(404);
+    expect(await saved()).toMatchObject([{ name: "Another person" }]);
+  });
+});

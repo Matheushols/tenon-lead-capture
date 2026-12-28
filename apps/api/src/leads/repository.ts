@@ -35,5 +35,11 @@ export function leadRepository(database: Database) {
       );
       return rows.map(toLead)[0];
     },
+
+    /** Returns whether the enquiry existed. */
+    async remove(id: string): Promise<boolean> {
+      const { rowCount } = await database.query("DELETE FROM leads WHERE id = $1", [id]);
+      return rowCount === 1;
+    },
   };
 }

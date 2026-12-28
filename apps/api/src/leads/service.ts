@@ -23,5 +23,9 @@ export function leadService(leads: LeadRepository) {
       if (!lead) throw notFound();
       return lead;
     },
+
+    async remove(id: string): Promise<void> {
+      if (!(await leads.remove(id))) throw notFound();
+    },
   };
 }
