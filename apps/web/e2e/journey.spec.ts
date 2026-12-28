@@ -1,0 +1,84 @@
+import { expect, test } from "@playwright/test";
+import { saveEnquiry, signIn, someone } from "./helpers.ts";
+
+test("L22: an enquiry is sent, read, answered and deleted", async ({ page }) => {
+  const name = someone("Helena");
+
+  await page.goto("/");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill("helena");
+  await page.getByLabel("Message").fill("A 1950s armchair with a loose leg");
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+
+  await expect(page.getByText("Enter a valid email address")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Name")).toHaveValue(name);
+
+  await page.getByLabel("Email").fill("helena@example.com");
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
+
+  await signIn(page);
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toContainText("A 1950s armchair with a loose leg");
+  await row.getByRole("button", { name: "Mark as contacted" }).click();
+  await expect(row.getByText("Contacted", { exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Keep enquiry" }).click();
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete enquiry", exact: true }).click();
+  await expect(row).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.goto("/admin");
+  await expect(page.getByLabel("Password")).toBeVisible();
+});
+
+test("L12: HTML in a message is shown as text", async ({ page }) => {
+  const name = someone("Mallory");
+  await saveEnquiry(name, "<img src=x onerror=alert(1)> <b>bold</b>");
+
+  await signIn(page);
+
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toContainText("<img src=x onerror=alert(1)> <b>bold</b>");
+  await expect(row.locator("img, b")).toHaveCount(0);
+});
+
+test("what was typed survives a lost connection", async ({ page }) => {
+  await page.route("**/api/leads", (route) => route.abort());
+  await page.goto("/");
+  await page.getByLabel("Name").fill("Helena Costa");
+  await page.getByLabel("Email").fill("helena@example.com");
+  await page.getByLabel("Message").fill("A 1950s armchair with a loose leg");
+
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+
+  await expect(page.getByText("We could not reach the studio")).toBeVisible();
+  await expect(page.getByLabel("Message")).toHaveValue("A 1950s armchair with a loose leg");
+});
+
+test("an enquiry is answered with the keyboard alone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones have no keyboard to test");
+  const name = someone("Tab");
+  await saveEnquiry(name);
+  await signIn(page);
+  const change = page.getByRole("button", { name: `Mark as contacted, enquiry from ${name}` });
+  const remove = page.getByRole("button", { name: `Delete enquiry from ${name}` });
+
+  await change.focus();
+  await page.keyboard.press("Tab");
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Keep enquiry" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`The enquiry from ${name} is marked as contacted.`)).toBeVisible();
+});

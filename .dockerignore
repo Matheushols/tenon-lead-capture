@@ -5,3 +5,4 @@
 **/test
 **/e2e
 docs
+**/playwright.config.ts

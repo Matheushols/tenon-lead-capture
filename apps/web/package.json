@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "node server.ts",
     "typecheck": "next typegen && tsc",
-    "test": "vitest run test"
+    "test": "vitest run test",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.2",
@@ -20,10 +21,13 @@
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.5.3",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
     "vitest": "^5.1.2"
   }
