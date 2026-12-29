@@ -35,28 +35,30 @@ const expired: Action = "expired";
  */
 export function leadRepository(database: Database) {
   return {
-    /** Returns false when an enquiry with this key already exists. */
+    /** Returns the tracking code, or nothing when an enquiry with this key already exists. */
     async insert(
       { name, email, message, piece }: CreateLead,
       photos: Buffer[],
       key: string | undefined,
       contentHash: string,
-    ): Promise<boolean> {
-      const { rowCount } = await database.query(
+    ): Promise<string | undefined> {
+      const { rows } = await database.query<{ code: string }>(
         `WITH saved AS (
            INSERT INTO leads (name, email, message, idempotency_key, content_hash, piece)
            VALUES ($1, $2, $3, $4, $5, $7)
            ON CONFLICT (idempotency_key) DO NOTHING
-           RETURNING id
+           RETURNING id, tracking_code
          ), pictures AS (
            INSERT INTO lead_photos (lead_id, position, content)
            SELECT id, place - 1, content
            FROM saved, unnest($8::bytea[]) WITH ORDINALITY AS photo (content, place)
+         ), logged AS (
+           INSERT INTO activity_log (lead_id, action) SELECT id, $6 FROM saved
          )
-         INSERT INTO activity_log (lead_id, action) SELECT id, $6 FROM saved`,
+         SELECT tracking_code AS code FROM saved`,
         [name, email, message, key, contentHash, received, piece, photos],
       );
-      return rowCount === 1;
+      return rows[0]?.code;
     },
 
     async photo(id: string, position: number): Promise<Buffer | undefined> {
@@ -67,12 +69,21 @@ export function leadRepository(database: Database) {
       return rows[0]?.content;
     },
 
-    async contentHashOf(key: string): Promise<string | undefined> {
-      const { rows } = await database.query<{ hash: string }>(
-        "SELECT content_hash AS hash FROM leads WHERE idempotency_key = $1",
+    async submission(key: string): Promise<{ hash: string; code: string } | undefined> {
+      const { rows } = await database.query<{ hash: string; code: string }>(
+        `SELECT content_hash AS hash, tracking_code AS code
+         FROM leads WHERE idempotency_key = $1`,
         [key],
       );
-      return rows[0]?.hash;
+      return rows[0];
+    },
+
+    async findByCode(code: string): Promise<Lead | undefined> {
+      const { rows } = await database.query<LeadRow>(
+        `SELECT ${columns} FROM leads WHERE tracking_code = $1`,
+        [code],
+      );
+      return rows.map(toLead)[0];
     },
 
     /**

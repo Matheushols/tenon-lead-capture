@@ -10,6 +10,7 @@ import { sessionRepository } from "./session/repository.ts";
 import { requireSession } from "./session/require-session.ts";
 import { sessionRoutes } from "./session/routes.ts";
 import { sessionService } from "./session/service.ts";
+import { trackingRoutes } from "./tracking/routes.ts";
 
 export type Dependencies = {
   database: Database;
@@ -42,6 +43,8 @@ export function createApp(dependencies: Dependencies): Express {
   });
   app.use("/api/session", express.json({ limit: "16kb" }), sessionRoutes(sessions, secureCookie));
   app.use("/api/leads", leadRoutes(leads, requireSession(sessions)));
+
+  app.use("/api/tracking", trackingRoutes(leads));
 
   app.use(notFound);
   app.use(answerErrors);

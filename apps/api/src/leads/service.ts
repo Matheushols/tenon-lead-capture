@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type {
   ChangeLead,
   CreateLead,
@@ -7,6 +7,7 @@ import type {
   LeadList,
   LeadQuery,
   LeadSummary,
+  Tracking,
 } from "@tenon/contracts";
 import { HttpError } from "../http/errors.ts";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
@@ -17,6 +18,9 @@ export const MONTHS_KEPT = 12;
 export type LeadService = ReturnType<typeof leadService>;
 
 const notFound = () => new HttpError(404, "This enquiry no longer exists");
+
+/** Looks like a tracking code, and belongs to nothing. */
+export const inventedCode = () => randomBytes(6).toString("hex").toUpperCase();
 
 const hashContent = ({ name, email, message, piece }: CreateLead, photos: string[]) =>
   createHash("sha256")
@@ -30,17 +34,32 @@ const withoutUndefined = <T extends object>(value: T): Partial<T> =>
 
 export function leadService(leads: LeadRepository) {
   return {
-    /** The key identifies one submission, so the same one sent again is saved once. */
-    async receive(lead: CreateLead, photos: string[], key?: string): Promise<void> {
+    /**
+     * Returns the code to follow the enquiry. The key identifies one submission, so the same one
+     * sent again is saved once and gets the same code.
+     */
+    async receive(lead: CreateLead, photos: string[], key?: string): Promise<string> {
       const contentHash = hashContent(lead, photos);
       const files = photos.map((photo) => Buffer.from(photo, "base64"));
-      if (await leads.insert(lead, files, key, contentHash)) return;
+      const code = await leads.insert(lead, files, key, contentHash);
+      if (code) return code;
 
-      // Without a hash, the enquiry was deleted a moment ago: it had been received all the same.
-      const savedHash = key && (await leads.contentHashOf(key));
-      if (savedHash && savedHash !== contentHash) {
+      const saved = key && (await leads.submission(key));
+      // The enquiry was deleted a moment ago, but it had been received all the same.
+      if (!saved) return inventedCode();
+      if (saved.hash !== contentHash) {
         throw new HttpError(422, "This Idempotency-Key was already used for another enquiry");
       }
+      return saved.code;
+    },
+
+    async track(code: string): Promise<Tracking> {
+      const lead = await leads.findByCode(code);
+      if (!lead) throw new HttpError(404, "We could not find an enquiry with this code");
+      const { piece, status, quote, createdAt } = lead;
+      // Before that, the amount may be a draft.
+      const sent = ["quoted", "in_workshop", "finished"].includes(status);
+      return { piece, status, quote: sent ? quote : null, receivedAt: createdAt };
     },
 
     async list({ status, search, limit, cursor }: LeadQuery): Promise<LeadList> {

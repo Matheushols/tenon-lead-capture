@@ -1,4 +1,4 @@
-import type { LeadDetails, LeadList } from "@tenon/contracts";
+import type { LeadDetails, LeadList, Receipt } from "@tenon/contracts";
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
 import { leadRepository } from "../src/leads/repository.ts";
@@ -26,7 +26,10 @@ describe("receiving", () => {
     const response = await post();
 
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ received: true });
+    expect(await response.json()).toEqual({
+      received: true,
+      trackingCode: expect.stringMatching(/^[0-9A-F]{12}$/) as string,
+    });
     expect(await saved()).toMatchObject([{ ...enquiry, status: "new" }]);
   });
 
@@ -64,7 +67,10 @@ describe("receiving", () => {
     const response = await post({ website: "https://spam.example" });
 
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ received: true });
+    expect(await response.json()).toEqual({
+      received: true,
+      trackingCode: expect.stringMatching(/^[0-9A-F]{12}$/) as string,
+    });
     expect(await saved()).toEqual([]);
 
     await post({ website: "" });
@@ -152,6 +158,8 @@ describe("receiving the same submission again", () => {
 
     expect(responses.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
     expect(await saved()).toHaveLength(1);
+    const receipts = await Promise.all(responses.map((response) => response.json()));
+    expect(new Set(receipts.map((receipt) => (receipt as Receipt).trackingCode)).size).toBe(1);
   });
 
   test("L14: the same key with different content is refused", async () => {
@@ -171,6 +179,33 @@ describe("receiving the same submission again", () => {
 
   test("a key in another format is refused", async () => {
     expect((await post({}, { "Idempotency-Key": "abc" })).status).toBe(400);
+  });
+});
+
+describe("tracking", () => {
+  test("L31: the code shows the stage, and nothing about the person", async () => {
+    const receipt = (await (await send("POST", "/api/leads", { body: enquiry })).json()) as Receipt;
+    const visitor = await startApi(database);
+    const track = async (code: string) => (await visitor("GET", `/api/tracking/${code}`)).json();
+    const typed = receipt.trackingCode.toLowerCase().replace(/(.{4})(.{4})/, "$1-$2-");
+    const receivedAt = expect.any(String) as string;
+
+    await database.query("UPDATE leads SET quote = 9000");
+    expect(await track(typed)).toEqual({ piece: "chair", status: "new", quote: null, receivedAt });
+
+    await database.query("UPDATE leads SET status = 'quoted'");
+    expect(await track(typed)).toMatchObject({ status: "quoted", quote: 9000 });
+  });
+
+  test("L32: an unknown code answers 404, and codes cannot be guessed", async () => {
+    const visitor = await startApi(database);
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt <= 30; attempt++) {
+      statuses.push((await visitor("GET", "/api/tracking/0123456789AB")).status);
+    }
+
+    expect(statuses[0]).toBe(404);
+    expect(statuses.at(-1)).toBe(429);
   });
 });
 

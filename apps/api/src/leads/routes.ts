@@ -1,10 +1,10 @@
-import { changeLead, leadQuery, leadSubmission, MAX_PHOTOS } from "@tenon/contracts";
+import { changeLead, leadQuery, leadSubmission, MAX_PHOTOS, type Receipt } from "@tenon/contracts";
 import { json, type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
 import { createLimiter } from "../http/limit.ts";
 import { valid } from "../http/validate.ts";
-import type { LeadService } from "./service.ts";
+import { inventedCode, type LeadService } from "./service.ts";
 
 export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Router {
   const router = Router();
@@ -20,9 +20,10 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
     const { website, photos, ...lead } = valid(leadSubmission, request.body);
     const key = idempotencyKey(request);
     // A bot gets the same answer as everyone, and learns nothing from it.
-    if (!website) await leads.receive(lead, photos, key);
+    const trackingCode = website ? inventedCode() : await leads.receive(lead, photos, key);
     // Without the identifier: the visitor has no use for it.
-    response.status(201).json({ received: true });
+    const receipt: Receipt = { received: true, trackingCode };
+    response.status(201).json(receipt);
   });
 
   // Everything below shows or changes personal data.
