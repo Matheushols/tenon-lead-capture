@@ -1,4 +1,4 @@
-import type { CreateLead, Lead, LeadStatus } from "@tenon/contracts";
+import type { Action, ChangeLead, CreateLead, Lead, LeadStatus } from "@tenon/contracts";
 import type { Database } from "../db/connection.ts";
 import type { Position } from "./cursor.ts";
 
@@ -8,17 +8,13 @@ type LeadRow = Omit<Lead, "createdAt"> & { createdAt: Date };
 
 type ListOptions = { status?: LeadStatus; after?: Position; limit: number };
 
-const columns = `id, name, email, message, status, version, created_at AS "createdAt"`;
+const columns = `id, name, email, message, status, quote, notes, version, created_at AS "createdAt"`;
 
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
-
-/** What the activity log can say about an enquiry. Never its content. */
-type Action = "received" | "contacted" | "reopened" | "deleted" | "expired";
 
 const received: Action = "received";
 const deleted: Action = "deleted";
 const expired: Action = "expired";
-const changedTo: Record<LeadStatus, Action> = { contacted: "contacted", new: "reopened" };
 
 /**
  * Each change and its entry in the activity log are one statement, so that one is never saved
@@ -74,6 +70,14 @@ export function leadRepository(database: Database) {
       }));
     },
 
+    async history(id: string): Promise<{ action: Action; occurredAt: string }[]> {
+      const { rows } = await database.query<{ action: Action; at: Date }>(
+        "SELECT action, occurred_at AS at FROM activity_log WHERE lead_id = $1 ORDER BY id",
+        [id],
+      );
+      return rows.map(({ action, at }) => ({ action, occurredAt: at.toISOString() }));
+    },
+
     async find(id: string): Promise<Lead | undefined> {
       const { rows } = await database.query<LeadRow>(`SELECT ${columns} FROM leads WHERE id = $1`, [
         id,
@@ -82,17 +86,27 @@ export function leadRepository(database: Database) {
     },
 
     /** Returns nothing when there is no such enquiry in this version. */
-    async setStatus(id: string, version: number, status: LeadStatus): Promise<Lead | undefined> {
+    async change(
+      id: string,
+      version: number,
+      { status, quote, notes }: ChangeLead,
+      action: Action,
+    ): Promise<Lead | undefined> {
       const { rows } = await database.query<LeadRow>(
         `WITH changed AS (
-           UPDATE leads SET status = $3, version = version + 1, updated_at = now()
+           UPDATE leads
+           SET status = coalesce($4, status),
+               quote = CASE WHEN $5 THEN $6 ELSE quote END,
+               notes = coalesce($7, notes),
+               version = version + 1,
+               updated_at = now()
            WHERE id = $1 AND version = $2
            RETURNING *
          ), logged AS (
-           INSERT INTO activity_log (lead_id, action) SELECT id, $4 FROM changed
+           INSERT INTO activity_log (lead_id, action) SELECT id, $3 FROM changed
          )
          SELECT ${columns} FROM changed`,
-        [id, version, status, changedTo[status]],
+        [id, version, action, status, quote !== undefined, quote, notes],
       );
       return rows.map(toLead)[0];
     },

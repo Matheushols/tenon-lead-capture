@@ -4,9 +4,13 @@ import { StatusLabel } from "./status-label";
 const nextStep = {
   new: { label: "Mark as contacted", status: "contacted" },
   contacted: { label: "Mark as new", status: "new" },
+  quoted: { label: "Mark as new", status: "new" },
+  in_workshop: { label: "Mark as new", status: "new" },
+  finished: { label: "Mark as new", status: "new" },
+  declined: { label: "Mark as new", status: "new" },
 } as const;
 
-const empty = {
+const empty: Partial<Record<LeadStatus | "all", { title: string; text: string }>> = {
   all: {
     title: "No enquiries yet",
     text: "They appear here as soon as someone sends the form.",
@@ -36,8 +40,8 @@ export function LeadTable({ leads, filter, busyId, onChange, onDelete }: Props) 
   if (leads.length === 0) {
     return (
       <div className="border-y border-line py-16 text-center">
-        <p className="text-xl font-medium">{empty[filter ?? "all"].title}</p>
-        <p className="mt-2 text-muted">{empty[filter ?? "all"].text}</p>
+        <p className="text-xl font-medium">{empty[filter ?? "all"]?.title}</p>
+        <p className="mt-2 text-muted">{empty[filter ?? "all"]?.text}</p>
       </div>
     );
   }

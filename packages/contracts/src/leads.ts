@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-export const leadStatus = z.enum(["new", "contacted"]);
+export const leadStatus = z.enum([
+  "new",
+  "contacted",
+  "quoted",
+  "in_workshop",
+  "finished",
+  "declined",
+]);
 
 // PostgreSQL cannot store the null character in text.
 const text = z
@@ -19,7 +26,13 @@ export const createLead = z.object({
 /** What the form sends. People do not see the last field, so only a bot fills it in. */
 export const leadSubmission = createLead.extend({ website: z.string().optional() });
 
-export const changeLead = z.object({ status: leadStatus });
+/** What the studio can change. What is left out stays as it is. */
+export const changeLead = z.object({
+  status: leadStatus.optional(),
+  /** In pence, so that no fraction is lost. Null removes the quote. */
+  quote: z.number("Enter an amount").int().min(0).max(10_000_000, "Use up to £100,000").nullish(),
+  notes: text.max(4000, "Use up to 4,000 characters").optional(),
+});
 
 export const leadQuery = z.object({
   status: leadStatus.optional(),
@@ -38,10 +51,28 @@ export type ChangeLead = z.infer<typeof changeLead>;
 export type Lead = CreateLead & {
   id: string;
   status: LeadStatus;
+  /** In pence. */
+  quote: number | null;
+  /** Only for the studio. */
+  notes: string;
   /** Grows with every change. A change has to name the version it is based on. */
   version: number;
   createdAt: string;
 };
+
+export type Action =
+  | "received"
+  | "contacted"
+  | "quoted"
+  | "in_workshop"
+  | "finished"
+  | "declined"
+  | "reopened"
+  | "edited"
+  | "deleted"
+  | "expired";
+
+export type LeadDetails = { lead: Lead; history: { action: Action; occurredAt: string }[] };
 
 export type LeadList = {
   items: Lead[];

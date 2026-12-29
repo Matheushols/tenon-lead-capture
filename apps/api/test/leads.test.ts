@@ -1,4 +1,4 @@
-import type { LeadList } from "@tenon/contracts";
+import type { LeadDetails, LeadList } from "@tenon/contracts";
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
 import { leadRepository } from "../src/leads/repository.ts";
@@ -159,7 +159,17 @@ describe("listing", () => {
 
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
-      items: [{ id, ...enquiry, status: "new", version: 1, createdAt: "2026-03-16T13:05:00.000Z" }],
+      items: [
+        {
+          id,
+          ...enquiry,
+          status: "new",
+          quote: null,
+          notes: "",
+          version: 1,
+          createdAt: "2026-03-16T13:05:00.000Z",
+        },
+      ],
       nextCursor: null,
     });
   });
@@ -263,6 +273,50 @@ describe("changing the status", () => {
   test("an enquiry that does not exist answers 404", async () => {
     expect((await change(missingId, "new")).status).toBe(404);
     expect((await change("not-an-identifier", "new")).status).toBe(404);
+  });
+});
+
+describe("following the work", () => {
+  const change = (id: string, version: number, body: object) =>
+    send("PATCH", `/api/leads/${id}`, { body, headers: { "If-Match": `"${version}"` } });
+
+  test("L25: an enquiry goes from quote to finished, and its history tells how", async () => {
+    const id = await insert(enquiry.name);
+
+    await change(id, 1, { status: "quoted", quote: 24_000 });
+    await change(id, 2, { notes: "Waiting for the fabric" });
+    await change(id, 3, { status: "in_workshop" });
+    await change(id, 4, { status: "finished" });
+
+    const details = (await (await send("GET", `/api/leads/${id}`)).json()) as LeadDetails;
+    expect(details.lead).toMatchObject({
+      status: "finished",
+      quote: 24_000,
+      notes: "Waiting for the fabric",
+      version: 5,
+    });
+    expect(details.history.map((entry) => entry.action)).toEqual([
+      "quoted",
+      "edited",
+      "in_workshop",
+      "finished",
+    ]);
+  });
+
+  test("L26: a quoted enquiry needs an amount", async () => {
+    const id = await insert(enquiry.name);
+
+    const refused = await change(id, 1, { status: "quoted" });
+
+    expect(refused.status).toBe(400);
+    expect((await problemOf(refused)).errors).toEqual({ quote: ["Enter the amount of the quote"] });
+    await change(id, 1, { status: "quoted", quote: 100 });
+    expect((await change(id, 2, { quote: null })).status).toBe(400);
+    expect((await change(id, 2, { quote: -1 })).status).toBe(400);
+  });
+
+  test("the details of an enquiry that does not exist answer 404", async () => {
+    expect((await send("GET", `/api/leads/${missingId}`)).status).toBe(404);
   });
 });
 

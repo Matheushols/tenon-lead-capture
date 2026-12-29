@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import type { CreateLead, Lead, LeadList, LeadQuery, LeadStatus } from "@tenon/contracts";
+import type {
+  ChangeLead,
+  CreateLead,
+  Lead,
+  LeadDetails,
+  LeadList,
+  LeadQuery,
+} from "@tenon/contracts";
 import { HttpError } from "../http/errors.ts";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
 import type { LeadRepository } from "./repository.ts";
@@ -14,6 +21,11 @@ const hashContent = ({ name, email, message }: CreateLead) =>
   createHash("sha256")
     .update(JSON.stringify([name, email, message]))
     .digest("hex");
+
+const withoutUndefined = <T extends object>(value: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  ) as Partial<T>;
 
 export function leadService(leads: LeadRepository) {
   return {
@@ -43,9 +55,27 @@ export function leadService(leads: LeadRepository) {
       };
     },
 
+    async details(id: string): Promise<LeadDetails> {
+      const lead = await leads.find(id);
+      if (!lead) throw notFound();
+      return { lead, history: await leads.history(id) };
+    },
+
     /** The version is the one the administrator was looking at. */
-    async changeStatus(id: string, version: number, status: LeadStatus): Promise<Lead> {
-      const changed = await leads.setStatus(id, version, status);
+    async change(id: string, version: number, change: ChangeLead): Promise<Lead> {
+      const before = await leads.find(id);
+      if (!before) throw notFound();
+
+      const { status, quote } = { ...before, ...withoutUndefined(change) };
+      if (before.version === version && status === "quoted" && quote === null) {
+        throw new HttpError(400, "A quoted enquiry needs an amount", {
+          errors: { quote: ["Enter the amount of the quote"] },
+        });
+      }
+
+      const moved = status !== before.status;
+      const action = !moved ? "edited" : status === "new" ? "reopened" : status;
+      const changed = await leads.change(id, version, change, action);
       if (changed) return changed;
 
       const current = await leads.find(id);

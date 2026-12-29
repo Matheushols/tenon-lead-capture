@@ -27,10 +27,14 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
     response.json(await leads.list(valid(leadQuery, request.query)));
   });
 
+  router.get("/:id", async (request, response) => {
+    response.json(await leads.details(leadId(request)));
+  });
+
   router.patch("/:id", async (request, response) => {
     const id = leadId(request);
-    const { status } = valid(changeLead, request.body);
-    const lead = await leads.changeStatus(id, expectedVersion(request), status);
+    const change = valid(changeLead, request.body);
+    const lead = await leads.change(id, expectedVersion(request), change);
     response.set("ETag", `"${lead.version}"`).json(lead);
   });
 
