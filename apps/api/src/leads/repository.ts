@@ -1,9 +1,12 @@
 import type { CreateLead, Lead, LeadStatus } from "@tenon/contracts";
 import type { Database } from "../db/connection.ts";
+import type { Position } from "./cursor.ts";
 
 export type LeadRepository = ReturnType<typeof leadRepository>;
 
 type LeadRow = Omit<Lead, "createdAt"> & { createdAt: Date };
+
+type ListOptions = { status?: LeadStatus; after?: Position; limit: number };
 
 const columns = `id, name, email, message, status, version, created_at AS "createdAt"`;
 
@@ -34,15 +37,25 @@ export function leadRepository(database: Database) {
       return rows[0]?.hash;
     },
 
-    async newest(limit: number, status?: LeadStatus): Promise<Lead[]> {
-      const { rows } = await database.query<LeadRow>(
-        `SELECT ${columns} FROM leads
-         WHERE $2::lead_status IS NULL OR status = $2
+    /**
+     * The enquiries that come after a position, newest first. A position, unlike a page number,
+     * does not move when new enquiries arrive.
+     */
+    async list({ status, after, limit }: ListOptions): Promise<{ lead: Lead; at: Position }[]> {
+      const { rows } = await database.query<LeadRow & { exactTime: string }>(
+        `SELECT ${columns},
+                to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "exactTime"
+         FROM leads
+         WHERE ($1::lead_status IS NULL OR status = $1)
+           AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3::uuid))
          ORDER BY created_at DESC, id DESC
-         LIMIT $1`,
-        [limit, status],
+         LIMIT $4`,
+        [status, after?.createdAt, after?.id, limit],
       );
-      return rows.map(toLead);
+      return rows.map(({ exactTime, ...row }) => ({
+        lead: toLead(row),
+        at: { createdAt: exactTime, id: row.id },
+      }));
     },
 
     async find(id: string): Promise<Lead | undefined> {

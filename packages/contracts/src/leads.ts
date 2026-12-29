@@ -21,7 +21,12 @@ export const leadSubmission = createLead.extend({ website: z.string().optional()
 
 export const changeLead = z.object({ status: leadStatus });
 
-export const leadQuery = z.object({ status: leadStatus.optional() });
+export const leadQuery = z.object({
+  status: leadStatus.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  /** The nextCursor of the previous page. */
+  cursor: z.string().optional(),
+});
 
 export type LeadStatus = z.infer<typeof leadStatus>;
 export type CreateLead = z.infer<typeof createLead>;
@@ -38,4 +43,8 @@ export type Lead = CreateLead & {
   createdAt: string;
 };
 
-export type LeadList = { items: Lead[] };
+export type LeadList = {
+  items: Lead[];
+  /** Asks for the next page. Null on the last one. */
+  nextCursor: string | null;
+};

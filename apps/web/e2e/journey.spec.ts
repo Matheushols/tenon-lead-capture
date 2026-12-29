@@ -117,3 +117,35 @@ test("the table shows one status at a time", async ({ page }) => {
   await page.getByRole("button", { name: "New", exact: true }).click();
   await expect(row).toBeVisible();
 });
+
+test("a long table is loaded in pages", async ({ page }) => {
+  const pageWith = (name: string, nextCursor: string | null) => ({
+    items: [
+      {
+        id: name,
+        name,
+        email: "helena@example.com",
+        message: "A chair with a loose leg",
+        status: "new",
+        version: 1,
+        createdAt: "2026-03-16T13:05:00.000Z",
+      },
+    ],
+    nextCursor,
+  });
+  // The pages themselves are tested in the API. Many rows here would disturb the other tests.
+  await page.route("**/api/leads?*", (route) => {
+    const second = new URL(route.request().url()).searchParams.get("cursor") === "second";
+    return route.fulfill({
+      json: second ? pageWith("Oldest", null) : pageWith("Newest", "second"),
+    });
+  });
+  await signIn(page);
+  await expect(page.getByText("Oldest")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Load more enquiries" }).click();
+
+  await expect(page.getByRole("row").filter({ hasText: "Oldest" })).toBeFocused();
+  await expect(page.getByText("Newest")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load more enquiries" })).toHaveCount(0);
+});

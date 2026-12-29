@@ -158,7 +158,54 @@ describe("listing", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       items: [{ id, ...enquiry, status: "new", version: 1, createdAt: "2026-03-16T13:05:00.000Z" }],
+      nextCursor: null,
     });
+  });
+});
+
+describe("paging", () => {
+  /** Reads every page, and lets something happen after each one. */
+  async function readAll(limit: number, afterPage: () => Promise<unknown> = async () => {}) {
+    const names: string[] = [];
+    let cursor: string | null = "";
+    while (cursor !== null) {
+      const page: LeadList = await list(`?limit=${limit}${cursor && `&cursor=${cursor}`}`);
+      names.push(...page.items.map((lead) => lead.name));
+      cursor = page.nextCursor;
+      await afterPage();
+    }
+    return names;
+  }
+
+  test("L18: enquiries that arrive while paging repeat and skip nothing", async () => {
+    for (const day of [1, 2, 3, 4, 5]) await insert(`Day ${day}`, `2026-03-0${day}T10:00:00Z`);
+
+    const names = await readAll(2, () => insert("Just arrived", "2026-04-01T10:00:00Z"));
+
+    expect(names).toEqual(["Day 5", "Day 4", "Day 3", "Day 2", "Day 1"]);
+  });
+
+  test("L19: enquiries of the same instant, or microseconds apart, appear once", async () => {
+    for (const name of ["A", "B", "C"]) await insert(name, "2026-03-01T10:00:00.000500Z");
+    for (const name of ["D", "E"]) await insert(name, "2026-03-01T10:00:00.000400Z");
+
+    expect((await readAll(1)).sort()).toEqual(["A", "B", "C", "D", "E"]);
+  });
+
+  test("a full last page is not followed by an empty one", async () => {
+    await insert("A");
+    await insert("B");
+
+    expect((await list("?limit=2")).nextCursor).toBeNull();
+  });
+
+  test("an invalid limit or cursor is refused", async () => {
+    const forged = [`0000-01-01T00:00:00Z|${missingId}`, "2026-13-45T00:00:00Z|x", "nothing"];
+    const cursors = forged.map((text) => `cursor=${Buffer.from(text).toString("base64url")}`);
+
+    for (const query of ["limit=0", "limit=101", "limit=x", "cursor=", ...cursors]) {
+      expect((await send("GET", `/api/leads?${query}`)).status, query).toBe(400);
+    }
   });
 });
 

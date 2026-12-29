@@ -3,6 +3,7 @@
 import type { Lead, LeadStatus } from "@tenon/contracts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   ApiError,
   changeStatus,
@@ -22,6 +23,8 @@ export function AdminView() {
   const router = useRouter();
   /** Undefined until the first answer. */
   const [leads, setLeads] = useState<Lead[]>();
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<LeadStatus>();
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState("");
@@ -39,11 +42,17 @@ export function AdminView() {
     [router],
   );
 
+  const latestAttempt = useRef(attempt);
   useEffect(() => {
+    latestAttempt.current = attempt;
     // An answer that arrives after the filter changed again is ignored.
     let current = true;
     listEnquiries(filter).then(
-      ({ items }) => current && setLeads(items),
+      (page) => {
+        if (!current) return;
+        setLeads(page.items);
+        setNextCursor(page.nextCursor);
+      },
       (error: unknown) => current && handleFailure(error),
     );
     return () => {
@@ -59,6 +68,28 @@ export function AdminView() {
     setFilter(status);
     setAttempt((count) => count + 1);
   };
+
+  async function loadMore(cursor: string) {
+    const listed = attempt;
+    setLoadingMore(true);
+    try {
+      const page = await listEnquiries(filter, cursor);
+      // The list was started again meanwhile, perhaps with another filter.
+      if (listed !== latestAttempt.current) return;
+      flushSync(() => {
+        setLeads((all = []) => [...all, ...page.items]);
+        setNextCursor(page.nextCursor);
+      });
+      // Reading goes on from the first new row, even if the button is gone.
+      const first = page.items[0];
+      if (first) document.getElementById(`enquiry-${first.id}`)?.focus();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) router.replace("/admin/sign-in");
+      else setNotice({ text: errorMessage(error), failed: true });
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   /** Runs one action on one row, and explains in the notice why it failed. */
   async function act(lead: Lead, action: () => Promise<void>) {
@@ -166,6 +197,13 @@ export function AdminView() {
             </p>
           )}
         </div>
+        {leads && nextCursor && (
+          <div className="mt-8 text-center">
+            <Button busy={loadingMore} onClick={() => void loadMore(nextCursor)}>
+              {loadingMore ? "Loading…" : "Load more enquiries"}
+            </Button>
+          </div>
+        )}
       </main>
       {deleting && (
         <DeleteDialog

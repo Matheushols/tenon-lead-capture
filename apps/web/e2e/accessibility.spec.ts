@@ -59,7 +59,9 @@ test.describe("L23: every screen is accessible", () => {
     await expectAccessible(page);
 
     await page.unrouteAll();
-    await page.route("**/api/leads*", (route) => route.fulfill({ json: { items: [] } }));
+    await page.route("**/api/leads*", (route) =>
+      route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("No enquiries yet")).toBeVisible();
     await expectAccessible(page);

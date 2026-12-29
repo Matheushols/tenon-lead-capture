@@ -73,6 +73,8 @@ export function LeadTable({ leads, filter, busyId, onChange, onDelete }: Props) 
           <tr
             role="row"
             key={lead.id}
+            id={`enquiry-${lead.id}`}
+            tabIndex={-1}
             className="block space-y-4 rounded-sm border border-line bg-white p-5 align-top lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:bg-transparent lg:*:py-5 lg:*:pr-6"
           >
             <td role="cell" className="block lg:table-cell lg:max-w-60">

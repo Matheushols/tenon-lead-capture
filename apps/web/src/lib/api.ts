@@ -63,8 +63,8 @@ export async function signOut(): Promise<void> {
   await send("DELETE", "/session");
 }
 
-export async function listEnquiries(status?: LeadStatus): Promise<LeadList> {
-  const query = new URLSearchParams({ ...(status && { status }) });
+export async function listEnquiries(status?: LeadStatus, cursor?: string): Promise<LeadList> {
+  const query = new URLSearchParams({ ...(status && { status }), ...(cursor && { cursor }) });
   return (await (await send("GET", `/leads?${query}`)).json()) as LeadList;
 }
 
