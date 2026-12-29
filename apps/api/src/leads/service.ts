@@ -32,10 +32,13 @@ export function leadService(leads: LeadRepository) {
       return { items: await leads.newest(LIST_LIMIT) };
     },
 
-    async changeStatus(id: string, status: LeadStatus): Promise<Lead> {
-      const lead = await leads.setStatus(id, status);
-      if (!lead) throw notFound();
-      return lead;
+    /** The version is the one the administrator was looking at. */
+    async changeStatus(id: string, version: number, status: LeadStatus): Promise<Lead> {
+      const changed = await leads.setStatus(id, version, status);
+      if (changed) return changed;
+
+      if (!(await leads.find(id))) throw notFound();
+      throw new HttpError(412, "Someone else changed this enquiry");
     },
 
     async remove(id: string): Promise<void> {

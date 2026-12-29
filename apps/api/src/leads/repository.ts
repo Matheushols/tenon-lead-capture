@@ -5,7 +5,7 @@ export type LeadRepository = ReturnType<typeof leadRepository>;
 
 type LeadRow = Omit<Lead, "createdAt"> & { createdAt: Date };
 
-const columns = `id, name, email, message, status, created_at AS "createdAt"`;
+const columns = `id, name, email, message, status, version, created_at AS "createdAt"`;
 
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
 
@@ -42,11 +42,20 @@ export function leadRepository(database: Database) {
       return rows.map(toLead);
     },
 
-    /** Returns nothing when the enquiry does not exist. */
-    async setStatus(id: string, status: LeadStatus): Promise<Lead | undefined> {
+    async find(id: string): Promise<Lead | undefined> {
+      const { rows } = await database.query<LeadRow>(`SELECT ${columns} FROM leads WHERE id = $1`, [
+        id,
+      ]);
+      return rows.map(toLead)[0];
+    },
+
+    /** Returns nothing when there is no such enquiry in this version. */
+    async setStatus(id: string, version: number, status: LeadStatus): Promise<Lead | undefined> {
       const { rows } = await database.query<LeadRow>(
-        `UPDATE leads SET status = $2, updated_at = now() WHERE id = $1 RETURNING ${columns}`,
-        [id, status],
+        `UPDATE leads SET status = $3, version = version + 1, updated_at = now()
+         WHERE id = $1 AND version = $2
+         RETURNING ${columns}`,
+        [id, version, status],
       );
       return rows.map(toLead)[0];
     },

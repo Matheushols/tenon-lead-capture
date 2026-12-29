@@ -64,8 +64,12 @@ export async function listEnquiries(): Promise<LeadList> {
   return (await (await send("GET", "/leads")).json()) as LeadList;
 }
 
-export async function changeStatus({ id }: Lead, status: LeadStatus): Promise<Lead> {
-  return (await (await send("PATCH", `/leads/${id}`, { body: { status } })).json()) as Lead;
+export async function changeStatus({ id, version }: Lead, status: LeadStatus): Promise<Lead> {
+  const response = await send("PATCH", `/leads/${id}`, {
+    body: { status },
+    headers: { "If-Match": `"${version}"` },
+  });
+  return (await response.json()) as Lead;
 }
 
 export async function deleteEnquiry({ id }: Lead): Promise<void> {

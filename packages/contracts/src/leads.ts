@@ -27,6 +27,12 @@ export type LeadSubmission = z.infer<typeof leadSubmission>;
 export type ChangeLead = z.infer<typeof changeLead>;
 
 /** An enquiry, as the administrator receives it. */
-export type Lead = CreateLead & { id: string; status: LeadStatus; createdAt: string };
+export type Lead = CreateLead & {
+  id: string;
+  status: LeadStatus;
+  /** Grows with every change. A change has to name the version it is based on. */
+  version: number;
+  createdAt: string;
+};
 
 export type LeadList = { items: Lead[] };

@@ -30,7 +30,8 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   router.patch("/:id", async (request, response) => {
     const id = leadId(request);
     const { status } = validBody(changeLead, request.body);
-    response.json(await leads.changeStatus(id, status));
+    const lead = await leads.changeStatus(id, expectedVersion(request), status);
+    response.set("ETag", `"${lead.version}"`).json(lead);
   });
 
   router.delete("/:id", async (request, response) => {
@@ -39,6 +40,17 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   });
 
   return router;
+}
+
+function expectedVersion(request: Request): number {
+  const header = request.get("If-Match");
+  if (header === undefined) {
+    throw new HttpError(428, "Say which version you are changing, in the If-Match header");
+  }
+  // Nine digits always fit in the integer column.
+  const version = /^"(\d{1,9})"$/.exec(header)?.[1];
+  if (!version) throw new HttpError(400, 'If-Match must be a version between quotes, such as "1"');
+  return Number(version);
 }
 
 /** Optional: the form always sends it, and other clients may choose not to. */

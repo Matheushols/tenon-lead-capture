@@ -147,7 +147,7 @@ describe("listing", () => {
 
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
-      items: [{ id, ...enquiry, status: "new", createdAt: "2026-03-16T13:05:00.000Z" }],
+      items: [{ id, ...enquiry, status: "new", version: 1, createdAt: "2026-03-16T13:05:00.000Z" }],
     });
   });
 });
@@ -155,8 +155,11 @@ describe("listing", () => {
 const missingId = "0c5b0c0e-3a53-4a7e-8a55-8a3a1f0e6b1d";
 
 describe("changing the status", () => {
-  const change = (id: string, status: string) =>
-    send("PATCH", `/api/leads/${id}`, { body: { status } });
+  const change = (id: string, status: string, version: number | string = 1) =>
+    send("PATCH", `/api/leads/${id}`, {
+      body: { status },
+      headers: { "If-Match": `"${version}"` },
+    });
 
   test("L06: an enquiry moves to contacted and back", async () => {
     const id = await insert(enquiry.name);
@@ -164,17 +167,36 @@ describe("changing the status", () => {
     const contacted = await change(id, "contacted");
 
     expect(contacted.status).toBe(200);
-    expect(await contacted.json()).toMatchObject({ id, status: "contacted" });
+    expect(contacted.headers.get("etag")).toBe('"2"');
+    expect(await contacted.json()).toMatchObject({ id, status: "contacted", version: 2 });
     const { rows } = await database.query("SELECT updated_at > created_at AS moved FROM leads");
     expect(rows).toEqual([{ moved: true }]);
 
-    expect(await (await change(id, "new")).json()).toMatchObject({ id, status: "new" });
+    expect(await (await change(id, "new", 2)).json()).toMatchObject({ id, status: "new" });
   });
 
   test("L07: a status that does not exist is refused", async () => {
     const id = await insert(enquiry.name);
 
     expect((await change(id, "archived")).status).toBe(400);
+  });
+
+  test("L17: of two changes from the same version, the second is refused", async () => {
+    const id = await insert(enquiry.name);
+
+    const responses = await Promise.all([change(id, "contacted"), change(id, "contacted")]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 412]);
+  });
+
+  test("a change has to name a version", async () => {
+    const id = await insert(enquiry.name);
+    const without = await send("PATCH", `/api/leads/${id}`, { body: { status: "contacted" } });
+
+    expect(without.status).toBe(428);
+    expect((await change(id, "contacted", "any")).status).toBe(400);
+    expect((await change(id, "contacted", "99999999999")).status).toBe(400);
+    expect(await saved()).toMatchObject([{ status: "new" }]);
   });
 
   test("an enquiry that does not exist answers 404", async () => {
