@@ -7,7 +7,7 @@ export function Notice({ notice }: { notice: NoticeContent | undefined }) {
       <p
         // Always on the page: a screen reader only announces changes to what it already knows.
         role="status"
-        className={`pointer-events-auto max-w-xl rounded-sm px-5 py-3 text-lg text-white shadow-lg wrap-anywhere empty:hidden ${
+        className={`pointer-events-auto max-w-xl rounded-2xl px-6 py-3.5 text-lg text-white shadow-lg wrap-anywhere empty:hidden ${
           notice?.failed ? "bg-alarm" : "bg-ink"
         }`}
       >

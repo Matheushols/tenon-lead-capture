@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 type Props = { lead: Lead; onCancel: () => void; onConfirm: () => void };
 
-const button = "rounded-sm border px-5 py-3 text-lg font-medium";
+const button = "rounded-full border px-6 py-3 text-lg font-medium";
 
 export function DeleteDialog({ lead, onCancel, onConfirm }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -17,13 +17,13 @@ export function DeleteDialog({ lead, onCancel, onConfirm }: Props) {
       onClose={onCancel}
       aria-labelledby="delete-title"
       aria-describedby="delete-text"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-sm bg-white p-7 text-ink backdrop:bg-ink/60"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-[2rem] bg-white p-8 text-ink backdrop:bg-ink/60"
     >
       <h2 id="delete-title" className="text-2xl font-semibold tracking-tight wrap-anywhere">
         Delete the enquiry from {lead.name}?
       </h2>
       <p id="delete-text" className="mt-3 text-lg text-muted">
-        The name, email and message are removed for good.
+        The name, email, message and photos are removed for good.
       </p>
       <div className="mt-7 flex flex-wrap gap-3">
         <button

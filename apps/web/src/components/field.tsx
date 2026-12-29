@@ -22,12 +22,12 @@ export function Field({ label, hint, type = "text", rows, errors = [], ...props 
     "aria-invalid": invalid || undefined,
     "aria-describedby": [invalid && errorId, hint && hintId].filter(Boolean).join(" ") || undefined,
     className:
-      "mt-2 block w-full rounded-sm border border-edge bg-white px-4 py-3 text-lg outline-offset-2 aria-invalid:border-2 aria-invalid:border-alarm",
+      "mt-2 block w-full rounded-xl border border-edge bg-white px-4 py-3.5 text-lg outline-offset-2 aria-invalid:border-2 aria-invalid:border-alarm",
   };
 
   return (
     <div>
-      <label htmlFor={id} className="text-lg font-medium">
+      <label htmlFor={id} className="text-lg font-semibold">
         {label}
       </label>
       {hint && (

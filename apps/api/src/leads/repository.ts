@@ -21,7 +21,7 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 const columns = `id, name, email, message, piece, status, quote, notes, version,
   (SELECT count(*)::int FROM lead_photos WHERE lead_id = id) AS "photoCount",
-  created_at AS "createdAt"`;
+  tracking_code AS "trackingCode", created_at AS "createdAt"`;
 
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
 

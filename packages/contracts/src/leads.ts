@@ -81,6 +81,7 @@ export type Lead = CreateLead & {
   /** Grows with every change. A change has to name the version it is based on. */
   version: number;
   photoCount: number;
+  trackingCode: string;
   createdAt: string;
 };
 

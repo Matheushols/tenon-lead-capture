@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
-import { JointLayout } from "@/components/joint-layout";
+import { card, PageShell, pageTitle } from "@/components/page-shell";
 import { SignInForm } from "@/components/sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function SignInPage() {
   return (
-    <JointLayout title="Studio sign-in" introduction={<p>For the people who answer enquiries.</p>}>
-      <SignInForm />
-    </JointLayout>
+    <PageShell>
+      <h1 className={pageTitle}>Studio sign-in</h1>
+      <p className="mt-5 text-xl text-muted">For the people who answer enquiries.</p>
+      <div className={`${card} mt-10`}>
+        <SignInForm />
+      </div>
+    </PageShell>
   );
 }

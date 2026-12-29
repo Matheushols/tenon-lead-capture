@@ -1,9 +1,19 @@
 import type { ComponentProps } from "react";
 
-type Props = ComponentProps<"button"> & { busy?: boolean };
+const looks = {
+  strong: "bg-plum text-white hover:bg-plum-deep",
+  bright: "bg-marigold text-ink hover:bg-[#ffc751]",
+  quiet: "border border-edge bg-white text-ink hover:border-ink",
+  danger: "bg-alarm text-white hover:brightness-90",
+};
+
+export const buttonStyle = (look: keyof typeof looks = "strong") =>
+  `inline-flex items-center justify-center rounded-full px-6 py-3 text-lg font-semibold transition active:scale-[0.98] aria-disabled:cursor-progress aria-disabled:opacity-60 ${looks[look]}`;
+
+type Props = ComponentProps<"button"> & { busy?: boolean; look?: keyof typeof looks };
 
 /** While busy it ignores clicks, but keeps the focus, which a disabled button would lose. */
-export function Button({ busy = false, className = "", onClick, ...props }: Props) {
+export function Button({ busy = false, look, className = "", onClick, ...props }: Props) {
   return (
     <button
       {...props}
@@ -12,7 +22,7 @@ export function Button({ busy = false, className = "", onClick, ...props }: Prop
         if (busy) event.preventDefault();
         else onClick?.(event);
       }}
-      className={`rounded-sm bg-paint px-6 py-3 text-lg font-medium text-white hover:bg-paint-deep aria-disabled:cursor-progress aria-disabled:bg-muted ${className}`}
+      className={`${buttonStyle(look)} ${className}`}
     />
   );
 }

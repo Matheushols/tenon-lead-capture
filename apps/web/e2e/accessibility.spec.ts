@@ -22,9 +22,21 @@ test.describe("L23: every screen is accessible", () => {
     await expectAccessible(page);
   });
 
-  test("thank you", async ({ page }) => {
-    await page.goto("/thank-you");
+  test("following a repair", async ({ page }) => {
+    await page.goto("/track");
     await expectAccessible(page);
+
+    await page.goto("/track/0123456789AB");
+    await expect(page.getByText("We could not find")).toBeVisible();
+    await expectAccessible(page);
+
+    for (const status of ["new", "finished", "declined"]) {
+      const json = { piece: "sofa", status, quote: 24_000, receivedAt: "2026-03-16T13:05:00.000Z" };
+      await page.route("**/api/tracking/*", (route) => route.fulfill({ json }));
+      await page.reload();
+      await expect(page.getByText("£240")).toBeVisible();
+      await expectAccessible(page);
+    }
   });
 
   test("sign in", async ({ page }) => {
@@ -32,34 +44,38 @@ test.describe("L23: every screen is accessible", () => {
     await expectAccessible(page);
   });
 
-  test("admin table and confirmation", async ({ page }) => {
-    const name = someone("Axe");
-    await saveEnquiry(name);
+  test("list, details and confirmation", async ({ page }) => {
+    const id = await saveEnquiry(someone("Axe"));
     await signIn(page);
-    await expect(page.getByRole("columnheader")).toHaveCount(5);
+    await expect(page.getByText("Waiting for a first answer")).toBeVisible();
     await expectAccessible(page);
 
-    await page.getByRole("button", { name: `Delete enquiry from ${name}` }).click();
+    await page.goto(`/admin/enquiries/${id}`);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Enter an amount")).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole("button", { name: "Delete enquiry" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expectAccessible(page);
   });
 
-  test("admin table while loading, empty and after an error", async ({ page }) => {
+  test("list while loading, empty and after an error", async ({ page }) => {
     await signIn(page);
 
-    await page.route("**/api/leads*", () => undefined);
+    await page.route("**/api/leads?*", () => undefined);
     await page.reload();
     await expect(page.getByText("Loading enquiries")).toBeVisible();
     await expectAccessible(page);
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    await page.route("**/api/leads*", (route) => route.fulfill({ status: 500, body: "" }));
+    await page.route("**/api/leads?*", (route) => route.fulfill({ status: 500, body: "" }));
     await page.reload();
     await expect(page.getByText("Something went wrong on our side")).toBeVisible();
     await expectAccessible(page);
 
     await page.unrouteAll();
-    await page.route("**/api/leads*", (route) =>
+    await page.route("**/api/leads?*", (route) =>
       route.fulfill({ json: { items: [], nextCursor: null } }),
     );
     await page.getByRole("button", { name: "Try again" }).click();

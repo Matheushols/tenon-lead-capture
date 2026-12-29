@@ -1,36 +1,68 @@
 import { expect, type Page, test } from "@playwright/test";
-import { saveEnquiry, signIn, someone } from "./helpers.ts";
+import { openEnquiry, saveEnquiry, signIn, someone } from "./helpers.ts";
 
-test("L22: an enquiry is sent, read, answered and deleted", async ({ page }) => {
+async function fillForm(page: Page, name: string, email = "helena@example.com") {
+  await page.getByLabel("Message").fill("A 1950s armchair with a loose leg");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(email);
+}
+
+const send = (page: Page) => page.getByRole("button", { name: "Send enquiry" }).click();
+
+test("L22: a piece goes from the form to the workshop, and the client follows it", async ({
+  page,
+}) => {
   const name = someone("Helena");
 
   await page.goto("/");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill("helena");
-  await page.getByLabel("Message").fill("A 1950s armchair with a loose leg");
-  await page.getByRole("button", { name: "Send enquiry" }).click();
+  const photo = await page.screenshot();
+  await page.getByText("Sofa", { exact: true }).click();
+  await page
+    .getByLabel("Add photos")
+    .setInputFiles({ name: "sofa.png", mimeType: "image/png", buffer: photo });
+  await expect(page.getByAltText("Photo 1")).toBeVisible();
 
+  await fillForm(page, name, "helena");
+  await send(page);
   await expect(page.getByText("Enter a valid email address")).toBeVisible();
   await expect(page.getByLabel("Email")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveValue(name);
 
   await page.getByLabel("Email").fill("helena@example.com");
-  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await send(page);
   await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await expect(page.locator("[aria-current=step]")).toContainText("Received");
+  const tracking = new URL(page.url()).pathname;
 
   await signIn(page);
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).toContainText("A 1950s armchair with a loose leg");
-  await row.getByRole("button", { name: "Mark as contacted" }).click();
-  await expect(row.getByText("Contacted", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name: "Sofa" })).toBeVisible();
+  const picture = page.getByAltText("Photo 1, open full size");
+  await expect
+    .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Mark as contacted" }).click();
+  await page.getByLabel("Quote, in pounds").fill("240.50");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Quote of £240.50 saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Start the work" }).click();
+  await expect(page.getByText("Work started")).toBeVisible();
+
+  await page.goto(tracking);
+  await expect(page.locator("[aria-current=step]")).toContainText("In the workshop");
+  await expect(page.getByText("£240.50")).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+
+  await page.goto("/admin");
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Delete enquiry" }).click();
   await page.getByRole("button", { name: "Keep enquiry" }).click();
-  await expect(row).toBeVisible();
-
-  await row.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Delete enquiry", exact: true }).click();
-  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete enquiry" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete enquiry" }).click();
+  await expect(page.getByRole("heading", { name: "Enquiries" })).toBeVisible();
+  await expect(page.getByText("Loading enquiries")).toBeHidden();
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByLabel("Password")).toBeVisible();
@@ -39,86 +71,108 @@ test("L22: an enquiry is sent, read, answered and deleted", async ({ page }) => 
 });
 
 test("L12: HTML in a message is shown as text", async ({ page }) => {
-  const name = someone("Mallory");
-  await saveEnquiry(name, "<img src=x onerror=alert(1)> <b>bold</b>");
+  const message = "<img src=x onerror=alert(1)> <b>bold</b>";
+  await openEnquiry(page, await saveEnquiry(someone("Mallory"), message));
 
-  await signIn(page);
-
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).toContainText("<img src=x onerror=alert(1)> <b>bold</b>");
-  await expect(row.locator("img, b")).toHaveCount(0);
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(page.locator("main img, main b")).toHaveCount(0);
 });
 
-test("a change made by someone else is explained, and the row is refreshed", async ({
+test("a change made by someone else is explained, and the page is refreshed", async ({
   browser,
 }) => {
-  const name = someone("Conflict");
-  await saveEnquiry(name);
+  const id = await saveEnquiry(someone("Conflict"));
   const [anna, bruno] = await Promise.all([browser.newPage(), browser.newPage()]);
-  await signIn(anna);
-  await signIn(bruno);
-  const rowOf = (page: Page) => page.getByRole("row").filter({ hasText: name });
-  const contact = (page: Page) =>
-    rowOf(page).getByRole("button", { name: "Mark as contacted" }).click();
-  await expect(rowOf(bruno)).toBeVisible();
+  await openEnquiry(anna, id);
+  await openEnquiry(bruno, id);
 
-  await contact(anna);
-  await expect(rowOf(anna).getByText("Contacted", { exact: true })).toBeVisible();
-  await contact(bruno);
+  await anna.getByRole("button", { name: "Mark as contacted" }).click();
+  await expect(anna.getByText("Moved to “Contacted”.")).toBeVisible();
+  await bruno.getByLabel("Only the studio sees them").fill("Call before noon");
+  await bruno.getByRole("button", { name: "Save notes" }).click();
 
-  await expect(bruno.getByText(`Someone else changed the enquiry from ${name}`)).toBeVisible();
-  await expect(rowOf(bruno).getByText("Contacted", { exact: true })).toBeVisible();
+  await expect(bruno.getByText("Someone else changed this enquiry")).toBeVisible();
+  await expect(bruno.getByText("Client contacted")).toBeVisible();
+  // What Bruno wrote is still there, ready to be saved again.
+  await expect(bruno.getByLabel("Only the studio sees them")).toHaveValue("Call before noon");
+  await bruno.getByRole("button", { name: "Save notes" }).click();
+  await expect(bruno.getByText("Notes saved.")).toBeVisible();
 });
 
 test("what was typed survives a lost connection", async ({ page }) => {
   await page.route("**/api/leads", (route) => route.abort());
   await page.goto("/");
-  await page.getByLabel("Name").fill("Helena Costa");
-  await page.getByLabel("Email").fill("helena@example.com");
-  await page.getByLabel("Message").fill("A 1950s armchair with a loose leg");
+  await fillForm(page, "Helena Costa");
 
-  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await send(page);
 
   await expect(page.getByText("We could not reach the studio")).toBeVisible();
   await expect(page.getByLabel("Message")).toHaveValue("A 1950s armchair with a loose leg");
 });
 
-test("an enquiry is answered with the keyboard alone", async ({ page, isMobile }) => {
-  test.skip(isMobile, "phones have no keyboard to test");
-  const name = someone("Tab");
-  await saveEnquiry(name);
-  await signIn(page);
-  const change = page.getByRole("button", { name: `Mark as contacted, enquiry from ${name}` });
-  const remove = page.getByRole("button", { name: `Delete enquiry from ${name}` });
+test("a file that is not a photo is explained", async ({ page }) => {
+  await page.goto("/");
 
-  await change.focus();
-  await page.keyboard.press("Tab");
-  await expect(remove).toBeFocused();
+  await page
+    .getByLabel("Add photos")
+    .setInputFiles({ name: "fake.jpg", mimeType: "image/jpeg", buffer: Buffer.from("text") });
+
+  await expect(page.getByText("One of the files could not be read")).toBeVisible();
+});
+
+test("a wrong tracking code is explained", async ({ page }) => {
+  await page.goto("/track");
+  await page.getByLabel("Tracking code").fill("abc");
+  await page.getByRole("button", { name: "Show the repair" }).click();
+  await expect(page.getByText("The code has 12 letters and numbers")).toBeVisible();
+
+  await page.getByLabel("Tracking code").fill("0123-4567-89ab");
+  await page.getByRole("button", { name: "Show the repair" }).click();
+  await expect(page.getByText("We could not find an enquiry with this code")).toBeVisible();
+});
+
+test("the site and the studio work with the keyboard alone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones have no keyboard to test");
+  await page.goto("/");
+  const slider = page.getByRole("slider");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("49");
+
+  await openEnquiry(page, await saveEnquiry(someone("Tab")));
+  await page.getByRole("button", { name: "Mark as contacted" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Client contacted")).toBeVisible();
+
+  const remove = page.getByRole("button", { name: "Delete enquiry" });
+  await remove.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Keep enquiry" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(remove).toBeFocused();
-
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText(`The enquiry from ${name} is marked as contacted.`)).toBeVisible();
 });
 
-test("the table shows one status at a time", async ({ page }) => {
+test("enquiries are found by stage and by text", async ({ page }) => {
   const name = someone("Filter");
   await saveEnquiry(name);
   await signIn(page);
-  const row = page.getByRole("row").filter({ hasText: name });
+  const row = page.getByRole("link", { name });
+  const stages = page.getByRole("group", { name: "Show stage" });
 
-  await page.getByRole("button", { name: "Contacted", exact: true }).click();
+  await stages.getByRole("button", { name: "Finished" }).click();
   await expect(page.getByText("Loading enquiries")).toBeHidden();
   await expect(row).toHaveCount(0);
 
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await stages.getByRole("button", { name: "New" }).click();
+  await expect(row).toBeVisible();
+
+  await page.getByLabel("Search enquiries").fill("nobody has this name");
+  await expect(page.getByText("Nothing found")).toBeVisible();
+  await page.getByLabel("Search enquiries").fill(name.toUpperCase());
   await expect(row).toBeVisible();
 });
 
-test("a long table is loaded in pages", async ({ page }) => {
+test("a long list is loaded in pages", async ({ page }) => {
   const pageWith = (name: string, nextCursor: string | null) => ({
     items: [
       {
@@ -126,7 +180,12 @@ test("a long table is loaded in pages", async ({ page }) => {
         name,
         email: "helena@example.com",
         message: "A chair with a loose leg",
+        piece: "chair",
         status: "new",
+        quote: null,
+        notes: "",
+        photoCount: 0,
+        trackingCode: "0123456789AB",
         version: 1,
         createdAt: "2026-03-16T13:05:00.000Z",
       },
@@ -141,11 +200,11 @@ test("a long table is loaded in pages", async ({ page }) => {
     });
   });
   await signIn(page);
-  await expect(page.getByText("Oldest")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Oldest" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Load more enquiries" }).click();
 
-  await expect(page.getByRole("row").filter({ hasText: "Oldest" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Oldest" })).toBeFocused();
   await expect(page.getByText("Newest")).toBeVisible();
   await expect(page.getByRole("button", { name: "Load more enquiries" })).toHaveCount(0);
 });

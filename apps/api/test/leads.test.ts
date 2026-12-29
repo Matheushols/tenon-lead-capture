@@ -241,6 +241,7 @@ describe("listing", () => {
           ...enquiry,
           piece: "other",
           photoCount: 0,
+          trackingCode: expect.any(String) as string,
           status: "new",
           quote: null,
           notes: "",
