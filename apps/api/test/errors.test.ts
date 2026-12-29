@@ -13,15 +13,19 @@ test("the health check answers without signing in", async () => {
   expect((await send("GET", "/api/health")).status).toBe(200);
 });
 
-test("L04: malformed JSON and a body over 16 KB are refused", async () => {
+test("L04: malformed JSON and a body over the limit are refused", async () => {
   const send = await startApi(database);
 
   const malformed = await send("POST", "/api/leads", { body: '{"name": ' });
-  const large = await send("POST", "/api/leads", { body: { message: "a".repeat(16 * 1024) } });
+  const large = await send("POST", "/api/leads", {
+    body: { message: "a".repeat(3 * 1024 * 1024) },
+  });
+  const password = await send("POST", "/api/session", { body: { password: "a".repeat(16_384) } });
 
   expect(malformed.status).toBe(400);
   expect(malformed.headers.get("content-type")).toContain("application/problem+json");
   expect(large.status).toBe(413);
+  expect(password.status).toBe(413);
 });
 
 test("an unknown address answers 404 as a problem", async () => {

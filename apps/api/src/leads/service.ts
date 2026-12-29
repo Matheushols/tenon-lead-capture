@@ -18,9 +18,9 @@ export type LeadService = ReturnType<typeof leadService>;
 
 const notFound = () => new HttpError(404, "This enquiry no longer exists");
 
-const hashContent = ({ name, email, message }: CreateLead) =>
+const hashContent = ({ name, email, message, piece }: CreateLead, photos: string[]) =>
   createHash("sha256")
-    .update(JSON.stringify([name, email, message]))
+    .update(JSON.stringify([name, email, message, piece, photos]))
     .digest("hex");
 
 const withoutUndefined = <T extends object>(value: T): Partial<T> =>
@@ -31,9 +31,10 @@ const withoutUndefined = <T extends object>(value: T): Partial<T> =>
 export function leadService(leads: LeadRepository) {
   return {
     /** The key identifies one submission, so the same one sent again is saved once. */
-    async receive(lead: CreateLead, key?: string): Promise<void> {
-      const contentHash = hashContent(lead);
-      if (await leads.insert(lead, key, contentHash)) return;
+    async receive(lead: CreateLead, photos: string[], key?: string): Promise<void> {
+      const contentHash = hashContent(lead, photos);
+      const files = photos.map((photo) => Buffer.from(photo, "base64"));
+      if (await leads.insert(lead, files, key, contentHash)) return;
 
       // Without a hash, the enquiry was deleted a moment ago: it had been received all the same.
       const savedHash = key && (await leads.contentHashOf(key));
@@ -54,6 +55,12 @@ export function leadService(leads: LeadRepository) {
         items: page.map(({ lead }) => lead),
         nextCursor: last && found.length > limit ? encodeCursor(last.at) : null,
       };
+    },
+
+    async photo(id: string, position: number): Promise<Buffer> {
+      const photo = await leads.photo(id, position);
+      if (!photo) throw new HttpError(404, "This photo no longer exists");
+      return photo;
     },
 
     async summary(): Promise<LeadSummary> {

@@ -36,12 +36,11 @@ export function createApp(dependencies: Dependencies): Express {
     next();
   });
   app.use(refuseOtherOrigins(publicOrigin));
-  app.use(express.json({ limit: "16kb" }));
 
   app.get("/api/health", (_request, response) => {
     response.json({ status: "ok" });
   });
-  app.use("/api/session", sessionRoutes(sessions, secureCookie));
+  app.use("/api/session", express.json({ limit: "16kb" }), sessionRoutes(sessions, secureCookie));
   app.use("/api/leads", leadRoutes(leads, requireSession(sessions)));
 
   app.use(notFound);

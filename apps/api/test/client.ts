@@ -8,6 +8,7 @@ export const enquiry = {
   name: "Helena Costa",
   email: "helena@example.com",
   message: "I have a 1950s armchair with a loose leg. Could you repair it?",
+  piece: "chair",
 };
 
 export const password = "mortise and tenon";

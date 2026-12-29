@@ -19,7 +19,9 @@ type ListOptions = { status?: LeadStatus; search?: string; after?: Position; lim
 /** So that % and _ are found as they were typed. */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
-const columns = `id, name, email, message, status, quote, notes, version, created_at AS "createdAt"`;
+const columns = `id, name, email, message, piece, status, quote, notes, version,
+  (SELECT count(*)::int FROM lead_photos WHERE lead_id = id) AS "photoCount",
+  created_at AS "createdAt"`;
 
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
 
@@ -35,21 +37,34 @@ export function leadRepository(database: Database) {
   return {
     /** Returns false when an enquiry with this key already exists. */
     async insert(
-      { name, email, message }: CreateLead,
+      { name, email, message, piece }: CreateLead,
+      photos: Buffer[],
       key: string | undefined,
       contentHash: string,
     ): Promise<boolean> {
       const { rowCount } = await database.query(
         `WITH saved AS (
-           INSERT INTO leads (name, email, message, idempotency_key, content_hash)
-           VALUES ($1, $2, $3, $4, $5)
+           INSERT INTO leads (name, email, message, idempotency_key, content_hash, piece)
+           VALUES ($1, $2, $3, $4, $5, $7)
            ON CONFLICT (idempotency_key) DO NOTHING
            RETURNING id
+         ), pictures AS (
+           INSERT INTO lead_photos (lead_id, position, content)
+           SELECT id, place - 1, content
+           FROM saved, unnest($8::bytea[]) WITH ORDINALITY AS photo (content, place)
          )
          INSERT INTO activity_log (lead_id, action) SELECT id, $6 FROM saved`,
-        [name, email, message, key, contentHash, received],
+        [name, email, message, key, contentHash, received, piece, photos],
       );
       return rowCount === 1;
+    },
+
+    async photo(id: string, position: number): Promise<Buffer | undefined> {
+      const { rows } = await database.query<{ content: Buffer }>(
+        "SELECT content FROM lead_photos WHERE lead_id = $1 AND position = $2",
+        [id, position],
+      );
+      return rows[0]?.content;
     },
 
     async contentHashOf(key: string): Promise<string | undefined> {

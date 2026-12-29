@@ -1,5 +1,5 @@
-import { changeLead, leadQuery, leadSubmission } from "@tenon/contracts";
-import { type Request, type RequestHandler, Router } from "express";
+import { changeLead, leadQuery, leadSubmission, MAX_PHOTOS } from "@tenon/contracts";
+import { json, type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
 import { createLimiter } from "../http/limit.ts";
@@ -10,18 +10,23 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   const router = Router();
   const submissions = createLimiter(5, 10);
 
-  router.post("/", async (request, response) => {
+  // Counted before reading the body, because this is the only large one.
+  const countSubmission: RequestHandler = (request, _response, next) => {
     submissions.use(request);
-    const { website, ...lead } = valid(leadSubmission, request.body);
+    next();
+  };
+
+  router.post("/", countSubmission, json({ limit: "3mb" }), async (request, response) => {
+    const { website, photos, ...lead } = valid(leadSubmission, request.body);
     const key = idempotencyKey(request);
     // A bot gets the same answer as everyone, and learns nothing from it.
-    if (!website) await leads.receive(lead, key);
+    if (!website) await leads.receive(lead, photos, key);
     // Without the identifier: the visitor has no use for it.
     response.status(201).json({ received: true });
   });
 
   // Everything below shows or changes personal data.
-  router.use(adminOnly);
+  router.use(adminOnly, json({ limit: "16kb" }));
 
   router.get("/", async (request, response) => {
     response.json(await leads.list(valid(leadQuery, request.query)));
@@ -33,6 +38,18 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
 
   router.get("/:id", async (request, response) => {
     response.json(await leads.details(leadId(request)));
+  });
+
+  router.get("/:id/photos/:position", async (request, response) => {
+    const position = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_PHOTOS)
+      .safeParse(request.params.position);
+    const photo = await leads.photo(leadId(request), position.data ?? MAX_PHOTOS);
+    // A visitor chose the content, so the browser must not guess another type for it.
+    response.set("X-Content-Type-Options", "nosniff").type("image/jpeg").send(photo);
   });
 
   router.patch("/:id", async (request, response) => {

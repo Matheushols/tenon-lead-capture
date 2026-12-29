@@ -12,7 +12,7 @@ await migrate(database);
 let send: Awaited<ReturnType<typeof startApiAsAdmin>>;
 
 beforeEach(async () => {
-  await database.query("TRUNCATE leads, activity_log");
+  await database.query("TRUNCATE leads, lead_photos, activity_log");
   send = await startApiAsAdmin(database);
 });
 
@@ -101,6 +101,47 @@ async function insert(name: string, createdAt = "2026-03-16T13:05:00Z"): Promise
   return rows[0]!.id;
 }
 
+describe("photos", () => {
+  /** What identifies a JPEG file, followed by anything. */
+  const jpeg = (content: string) =>
+    Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(content)]).toString("base64");
+  const post = (photos: string[]) => send("POST", "/api/leads", { body: { ...enquiry, photos } });
+
+  test("L29: photos are kept in order, only for the studio, until the enquiry is deleted", async () => {
+    expect((await post([jpeg("front"), jpeg("back")])).status).toBe(201);
+    const lead = (await list()).items[0]!;
+    expect(lead.photoCount).toBe(2);
+    const path = `/api/leads/${lead.id}/photos`;
+
+    const back = await send("GET", `${path}/1`);
+    expect(back.headers.get("content-type")).toBe("image/jpeg");
+    expect(back.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await back.arrayBuffer()).toString("base64")).toBe(jpeg("back"));
+
+    expect((await send("GET", `${path}/2`)).status).toBe(404);
+    expect((await send("GET", `${path}/x`)).status).toBe(404);
+    expect((await (await startApi(database))("GET", `${path}/1`)).status).toBe(401);
+
+    await send("DELETE", `/api/leads/${lead.id}`);
+    expect((await database.query("SELECT 1 FROM lead_photos")).rowCount).toBe(0);
+  });
+
+  test("L30: other files, large photos and a fourth photo are refused", async () => {
+    const html = Buffer.from("<script>alert(1)</script>").toString("base64");
+
+    for (const photos of [
+      [html],
+      [jpeg("a".repeat(700_000))],
+      [jpeg("1"), jpeg("2"), jpeg("3"), jpeg("4")],
+    ]) {
+      const response = await post(photos);
+      expect(response.status).toBe(400);
+      expect(Object.keys((await problemOf(response)).errors!)).toEqual(["photos"]);
+    }
+    expect(await saved()).toEqual([]);
+  });
+});
+
 describe("receiving the same submission again", () => {
   const key = "5a0c9a0e-6a55-4f0f-9f6c-0d1c0b6a7c11";
   const post = (change: object = {}, headers = { "Idempotency-Key": key }) =>
@@ -163,6 +204,8 @@ describe("listing", () => {
         {
           id,
           ...enquiry,
+          piece: "other",
+          photoCount: 0,
           status: "new",
           quote: null,
           notes: "",

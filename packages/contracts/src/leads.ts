@@ -9,6 +9,12 @@ export const leadStatus = z.enum([
   "declined",
 ]);
 
+export const piece = z.enum(["chair", "sofa", "table", "cabinet", "bed", "other"]);
+
+/** The site reduces each photo before sending it, so these limits are only reached on purpose. */
+export const MAX_PHOTOS = 3;
+export const MAX_PHOTO_BYTES = 700_000;
+
 // PostgreSQL cannot store the null character in text.
 const text = z
   .string("This field is required")
@@ -21,10 +27,23 @@ export const createLead = z.object({
   message: text
     .min(10, "Tell us a little more, at least 10 characters")
     .max(2000, "Use up to 2,000 characters"),
+  piece: piece.default("other"),
 });
 
 /** What the form sends. People do not see the last field, so only a bot fills it in. */
-export const leadSubmission = createLead.extend({ website: z.string().optional() });
+export const leadSubmission = createLead.extend({
+  website: z.string().optional(),
+  /** JPEG files, in base64. */
+  photos: z
+    .array(
+      z
+        .base64()
+        .startsWith("/9j/", "Use JPEG photos")
+        .max(Math.ceil(MAX_PHOTO_BYTES / 3) * 4, "This photo is too large"),
+    )
+    .max(MAX_PHOTOS, `Send up to ${MAX_PHOTOS} photos`)
+    .default([]),
+});
 
 /** What the studio can change. What is left out stays as it is. */
 export const changeLead = z.object({
@@ -43,9 +62,11 @@ export const leadQuery = z.object({
   cursor: z.string().optional(),
 });
 
+export type Piece = z.infer<typeof piece>;
 export type LeadStatus = z.infer<typeof leadStatus>;
 export type CreateLead = z.infer<typeof createLead>;
-export type LeadSubmission = z.infer<typeof leadSubmission>;
+/** What a client sends. What has a default can be left out. */
+export type LeadSubmission = z.input<typeof leadSubmission>;
 export type LeadQuery = z.infer<typeof leadQuery>;
 export type ChangeLead = z.infer<typeof changeLead>;
 
@@ -59,6 +80,7 @@ export type Lead = CreateLead & {
   notes: string;
   /** Grows with every change. A change has to name the version it is based on. */
   version: number;
+  photoCount: number;
   createdAt: string;
 };
 
