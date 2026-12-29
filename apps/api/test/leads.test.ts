@@ -10,7 +10,7 @@ await migrate(database);
 let send: Awaited<ReturnType<typeof startApiAsAdmin>>;
 
 beforeEach(async () => {
-  await database.query("TRUNCATE leads");
+  await database.query("TRUNCATE leads, activity_log");
   send = await startApiAsAdmin(database);
 });
 
@@ -285,4 +285,38 @@ test("L05: reading, changing and deleting need a session", async () => {
   ).toBe(401);
   expect((await visitor("DELETE", `/api/leads/${id}`)).status).toBe(401);
   expect(await saved()).toMatchObject([{ status: "new" }]);
+});
+
+describe("the activity log", () => {
+  const log = async () =>
+    (await database.query<object>("SELECT * FROM activity_log ORDER BY id")).rows;
+
+  test("L20: it follows an enquiry until after its deletion, without personal data", async () => {
+    await send("POST", "/api/leads", { body: enquiry });
+    const { id } = (await list()).items[0]!;
+    const change = (status: string, version: number) =>
+      send("PATCH", `/api/leads/${id}`, {
+        body: { status },
+        headers: { "If-Match": `"${version}"` },
+      });
+    await change("contacted", 1);
+    await change("new", 2);
+    await send("DELETE", `/api/leads/${id}`);
+
+    const entries = await log();
+
+    expect(entries).toMatchObject(
+      ["received", "contacted", "reopened", "deleted"].map((action) => ({ lead_id: id, action })),
+    );
+    expect(Object.keys(entries[0]!)).toEqual(["id", "lead_id", "action", "occurred_at"]);
+  });
+
+  test("what did not happen is not recorded", async () => {
+    const headers = { "Idempotency-Key": missingId };
+    await send("POST", "/api/leads", { body: enquiry, headers });
+    await send("POST", "/api/leads", { body: enquiry, headers });
+    await send("DELETE", `/api/leads/${missingId}`);
+
+    expect(await log()).toMatchObject([{ action: "received" }]);
+  });
 });

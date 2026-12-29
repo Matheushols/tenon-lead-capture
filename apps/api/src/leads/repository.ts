@@ -12,6 +12,17 @@ const columns = `id, name, email, message, status, version, created_at AS "creat
 
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
 
+/** What the activity log can say about an enquiry. Never its content. */
+type Action = "received" | "contacted" | "reopened" | "deleted";
+
+const received: Action = "received";
+const deleted: Action = "deleted";
+const changedTo: Record<LeadStatus, Action> = { contacted: "contacted", new: "reopened" };
+
+/**
+ * Each change and its entry in the activity log are one statement, so that one is never saved
+ * without the other.
+ */
 export function leadRepository(database: Database) {
   return {
     /** Returns false when an enquiry with this key already exists. */
@@ -21,10 +32,14 @@ export function leadRepository(database: Database) {
       contentHash: string,
     ): Promise<boolean> {
       const { rowCount } = await database.query(
-        `INSERT INTO leads (name, email, message, idempotency_key, content_hash)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (idempotency_key) DO NOTHING`,
-        [name, email, message, key, contentHash],
+        `WITH saved AS (
+           INSERT INTO leads (name, email, message, idempotency_key, content_hash)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (idempotency_key) DO NOTHING
+           RETURNING id
+         )
+         INSERT INTO activity_log (lead_id, action) SELECT id, $6 FROM saved`,
+        [name, email, message, key, contentHash, received],
       );
       return rowCount === 1;
     },
@@ -68,17 +83,26 @@ export function leadRepository(database: Database) {
     /** Returns nothing when there is no such enquiry in this version. */
     async setStatus(id: string, version: number, status: LeadStatus): Promise<Lead | undefined> {
       const { rows } = await database.query<LeadRow>(
-        `UPDATE leads SET status = $3, version = version + 1, updated_at = now()
-         WHERE id = $1 AND version = $2
-         RETURNING ${columns}`,
-        [id, version, status],
+        `WITH changed AS (
+           UPDATE leads SET status = $3, version = version + 1, updated_at = now()
+           WHERE id = $1 AND version = $2
+           RETURNING *
+         ), logged AS (
+           INSERT INTO activity_log (lead_id, action) SELECT id, $4 FROM changed
+         )
+         SELECT ${columns} FROM changed`,
+        [id, version, status, changedTo[status]],
       );
       return rows.map(toLead)[0];
     },
 
     /** Returns whether the enquiry existed. */
     async remove(id: string): Promise<boolean> {
-      const { rowCount } = await database.query("DELETE FROM leads WHERE id = $1", [id]);
+      const { rowCount } = await database.query(
+        `WITH gone AS (DELETE FROM leads WHERE id = $1 RETURNING id)
+         INSERT INTO activity_log (lead_id, action) SELECT id, $2 FROM gone`,
+        [id, deleted],
+      );
       return rowCount === 1;
     },
   };
