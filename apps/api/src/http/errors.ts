@@ -1,7 +1,7 @@
 import type { Problem } from "@tenon/contracts";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
-type Details = { errors?: Record<string, string[]>; headers?: Record<string, string> };
+type Details = Pick<Problem, "errors" | "current"> & { headers?: Record<string, string> };
 
 /** An error whose title can be shown to whoever made the request. */
 export class HttpError extends Error {
@@ -31,12 +31,12 @@ export const answerErrors: ErrorRequestHandler = (error, _request, response, nex
     console.error(error instanceof Error ? error.stack : "Unknown error");
   }
 
-  const { errors, headers } = known.details;
+  const { headers, ...members } = known.details;
   const problem: Problem = {
     type: "about:blank",
     title: known.message,
     status: known.status,
-    ...(errors && { errors }),
+    ...members,
   };
   response
     .status(known.status)

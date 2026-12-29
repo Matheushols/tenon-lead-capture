@@ -37,8 +37,9 @@ export function leadService(leads: LeadRepository) {
       const changed = await leads.setStatus(id, version, status);
       if (changed) return changed;
 
-      if (!(await leads.find(id))) throw notFound();
-      throw new HttpError(412, "Someone else changed this enquiry");
+      const current = await leads.find(id);
+      if (!current) throw notFound();
+      throw new HttpError(412, "Someone else changed this enquiry", { current });
     },
 
     async remove(id: string): Promise<void> {

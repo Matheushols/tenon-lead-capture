@@ -187,6 +187,8 @@ describe("changing the status", () => {
     const responses = await Promise.all([change(id, "contacted"), change(id, "contacted")]);
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 412]);
+    const refused = responses.find((response) => response.status === 412)!;
+    expect((await problemOf(refused)).current).toMatchObject({ status: "contacted", version: 2 });
   });
 
   test("a change has to name a version", async () => {

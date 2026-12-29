@@ -5,11 +5,14 @@ export class ApiError extends Error {
   /** Zero when there was no answer at all. */
   readonly status: number;
   readonly errors: Record<string, string[]>;
+  /** When someone else changed the enquiry first, how it is now. */
+  readonly current: Lead | undefined;
 
-  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+  constructor(status: number, message: string, problem?: Problem) {
     super(message);
     this.status = status;
-    this.errors = errors;
+    this.errors = problem?.errors ?? {};
+    this.current = problem?.current;
   }
 }
 
@@ -38,7 +41,7 @@ async function send(method: string, path: string, options: Options = {}): Promis
   throw new ApiError(
     response.status,
     problem ? `${problem.title}.` : "Something went wrong on our side. Please try again.",
-    problem?.errors,
+    problem,
   );
 }
 

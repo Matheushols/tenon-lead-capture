@@ -65,6 +65,15 @@ export function AdminView() {
         return;
       }
       if (error instanceof ApiError && error.status === 404) forget(lead);
+      if (error instanceof ApiError && error.current) {
+        // The row shows the new situation, and the person decides again.
+        update(error.current);
+        setNotice({
+          text: `Someone else changed the enquiry from ${lead.name}. It is now marked as ${error.current.status}.`,
+          failed: true,
+        });
+        return;
+      }
       setNotice({ text: errorMessage(error), failed: true });
     } finally {
       setBusyId(undefined);
@@ -73,10 +82,12 @@ export function AdminView() {
 
   const forget = ({ id }: Lead) => setLeads((all) => all?.filter((lead) => lead.id !== id));
 
+  const update = (changed: Lead) =>
+    setLeads((all) => all?.map((lead) => (lead.id === changed.id ? changed : lead)));
+
   const change = (lead: Lead, status: LeadStatus) =>
     act(lead, async () => {
-      const changed = await changeStatus(lead, status);
-      setLeads((all) => all?.map((other) => (other.id === lead.id ? changed : other)));
+      update(await changeStatus(lead, status));
       setNotice({ text: `The enquiry from ${lead.name} is marked as ${status}.` });
     });
 

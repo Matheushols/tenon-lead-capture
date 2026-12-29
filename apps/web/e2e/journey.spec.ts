@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { saveEnquiry, signIn, someone } from "./helpers.ts";
 
 test("L22: an enquiry is sent, read, answered and deleted", async ({ page }) => {
@@ -47,6 +47,27 @@ test("L12: HTML in a message is shown as text", async ({ page }) => {
   const row = page.getByRole("row").filter({ hasText: name });
   await expect(row).toContainText("<img src=x onerror=alert(1)> <b>bold</b>");
   await expect(row.locator("img, b")).toHaveCount(0);
+});
+
+test("a change made by someone else is explained, and the row is refreshed", async ({
+  browser,
+}) => {
+  const name = someone("Conflict");
+  await saveEnquiry(name);
+  const [anna, bruno] = await Promise.all([browser.newPage(), browser.newPage()]);
+  await signIn(anna);
+  await signIn(bruno);
+  const rowOf = (page: Page) => page.getByRole("row").filter({ hasText: name });
+  const contact = (page: Page) =>
+    rowOf(page).getByRole("button", { name: "Mark as contacted" }).click();
+  await expect(rowOf(bruno)).toBeVisible();
+
+  await contact(anna);
+  await expect(rowOf(anna).getByText("Contacted", { exact: true })).toBeVisible();
+  await contact(bruno);
+
+  await expect(bruno.getByText(`Someone else changed the enquiry from ${name}`)).toBeVisible();
+  await expect(rowOf(bruno).getByText("Contacted", { exact: true })).toBeVisible();
 });
 
 test("what was typed survives a lost connection", async ({ page }) => {
