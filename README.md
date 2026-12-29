@@ -24,6 +24,20 @@ Use only letters, digits, `-` and `_` in the database password, because it becom
 
 `docker compose down` stops everything and keeps the enquiries.
 
+## Look after the data
+
+Remove enquiries older than 12 months. This is permanent, and nothing runs it by itself:
+
+```bash
+docker compose exec api npm run leads:remove-old
+```
+
+See what happened to the enquiries, including deleted ones. The log has no personal data:
+
+```bash
+docker compose exec postgres psql -U tenon -c "SELECT * FROM activity_log ORDER BY id DESC LIMIT 20"
+```
+
 ## Develop
 
 You need Node.js 22.18 or later, and Docker for the database.
@@ -68,3 +82,5 @@ The tests create databases of their own and do not touch the enquiries. They con
 | `apps/api` | REST API, in Express, and the SQL migrations |
 | `packages/contracts` | Zod schemas used by both |
 | `docs` | [Specification](docs/specification.md) and [decisions](docs/adr) |
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).

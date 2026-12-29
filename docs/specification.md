@@ -6,7 +6,7 @@ Tenon is a small full-stack application. Visitors send an enquiry through a publ
 
 **Tech stack:** TypeScript, React, Next.js (App Router), Tailwind CSS, Node.js, Express, PostgreSQL, Zod, Vitest, Playwright, Docker Compose. Everything is free, open source and runs locally.
 
-**Status:** phase 1 is implemented. The [README](../README.md) explains how to run it. The studio and the people are fictional.
+**Status:** both phases are implemented. The [README](../README.md) explains how to run it. The studio and the people are fictional.
 
 ---
 
@@ -381,7 +381,7 @@ The answer is `{ "received": true }`. It does not include the identifier, becaus
 }
 ```
 
-`status`, `limit`, `cursor` and `version` arrive in phase 2. Until then, the list returns the 200 newest enquiries.
+`status`, `limit`, `cursor` and `version` arrive in phase 2. Until then, the list returns the 200 newest enquiries. `limit` is 25 by default and 100 at most.
 
 ### Errors
 
@@ -398,11 +398,11 @@ Errors follow Problem Details (RFC 9457):
 
 | Status | When |
 |---|---|
-| `400` | Invalid fields or malformed JSON |
+| `400` | Invalid fields, header or cursor, or malformed JSON |
 | `401` | Not signed in, or wrong password |
 | `403` | Request from another origin |
 | `404` | Enquiry not found |
-| `412` | The enquiry has changed since it was read |
+| `412` | The enquiry has changed since it was read. The answer includes it, as it is now, in `current` |
 | `413` | Body larger than 16 KB |
 | `422` | Same `Idempotency-Key` with different content |
 | `428` | `PATCH` without `If-Match` |
