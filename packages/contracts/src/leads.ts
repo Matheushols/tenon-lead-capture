@@ -37,6 +37,8 @@ export const changeLead = z.object({
 export const leadQuery = z.object({
   status: leadStatus.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
+  /** Text to find in the name, email or message. */
+  search: text.max(100).optional(),
   /** The nextCursor of the previous page. */
   cursor: z.string().optional(),
 });
@@ -58,6 +60,15 @@ export type Lead = CreateLead & {
   /** Grows with every change. A change has to name the version it is based on. */
   version: number;
   createdAt: string;
+};
+
+/** The studio at a glance. */
+export type LeadSummary = {
+  counts: Record<LeadStatus, number>;
+  /** When the enquiry that has waited longest arrived. */
+  waitingSince: string | null;
+  /** The quotes that wait for an answer from the client, in pence. */
+  quotedTotal: number;
 };
 
 export type Action =

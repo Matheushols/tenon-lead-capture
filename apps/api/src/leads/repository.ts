@@ -1,4 +1,12 @@
-import type { Action, ChangeLead, CreateLead, Lead, LeadStatus } from "@tenon/contracts";
+import {
+  type Action,
+  type ChangeLead,
+  type CreateLead,
+  type Lead,
+  leadStatus,
+  type LeadStatus,
+  type LeadSummary,
+} from "@tenon/contracts";
 import type { Database } from "../db/connection.ts";
 import type { Position } from "./cursor.ts";
 
@@ -6,7 +14,10 @@ export type LeadRepository = ReturnType<typeof leadRepository>;
 
 type LeadRow = Omit<Lead, "createdAt"> & { createdAt: Date };
 
-type ListOptions = { status?: LeadStatus; after?: Position; limit: number };
+type ListOptions = { status?: LeadStatus; search?: string; after?: Position; limit: number };
+
+/** So that % and _ are found as they were typed. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 const columns = `id, name, email, message, status, quote, notes, version, created_at AS "createdAt"`;
 
@@ -53,21 +64,49 @@ export function leadRepository(database: Database) {
      * The enquiries that come after a position, newest first. A position, unlike a page number,
      * does not move when new enquiries arrive.
      */
-    async list({ status, after, limit }: ListOptions): Promise<{ lead: Lead; at: Position }[]> {
+    async list({
+      status,
+      search,
+      after,
+      limit,
+    }: ListOptions): Promise<{ lead: Lead; at: Position }[]> {
       const { rows } = await database.query<LeadRow & { exactTime: string }>(
         `SELECT ${columns},
                 to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "exactTime"
          FROM leads
          WHERE ($1::lead_status IS NULL OR status = $1)
            AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3::uuid))
+         AND ($5::text IS NULL OR concat_ws(' ', name, email, message) ILIKE $5)
          ORDER BY created_at DESC, id DESC
          LIMIT $4`,
-        [status, after?.createdAt, after?.id, limit],
+        [status, after?.createdAt, after?.id, limit, search && `%${escapeLike(search)}%`],
       );
       return rows.map(({ exactTime, ...row }) => ({
         lead: toLead(row),
         at: { createdAt: exactTime, id: row.id },
       }));
+    },
+
+    async summary(): Promise<LeadSummary> {
+      const { rows } = await database.query<{
+        status: LeadStatus;
+        count: number;
+        oldest: Date;
+        quoted: number;
+      }>(
+        `SELECT status, count(*)::int AS count, min(created_at) AS oldest,
+                coalesce(sum(quote), 0)::float8 AS quoted
+         FROM leads GROUP BY status`,
+      );
+      const of = (status: LeadStatus) => rows.find((row) => row.status === status);
+      const counts = Object.fromEntries(
+        leadStatus.options.map((status) => [status, of(status)?.count ?? 0]),
+      ) as LeadSummary["counts"];
+      return {
+        counts,
+        waitingSince: of("new")?.oldest.toISOString() ?? null,
+        quotedTotal: of("quoted")?.quoted ?? 0,
+      };
     },
 
     async history(id: string): Promise<{ action: Action; occurredAt: string }[]> {

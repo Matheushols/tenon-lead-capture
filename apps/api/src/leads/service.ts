@@ -6,6 +6,7 @@ import type {
   LeadDetails,
   LeadList,
   LeadQuery,
+  LeadSummary,
 } from "@tenon/contracts";
 import { HttpError } from "../http/errors.ts";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
@@ -41,18 +42,22 @@ export function leadService(leads: LeadRepository) {
       }
     },
 
-    async list({ status, limit, cursor }: LeadQuery): Promise<LeadList> {
+    async list({ status, search, limit, cursor }: LeadQuery): Promise<LeadList> {
       const after = cursor === undefined ? undefined : decodeCursor(cursor);
       if (cursor !== undefined && !after) throw new HttpError(400, "The cursor is not valid");
 
       // One more than asked for, to know whether there is a next page.
-      const found = await leads.list({ status, after, limit: limit + 1 });
+      const found = await leads.list({ status, search, after, limit: limit + 1 });
       const page = found.slice(0, limit);
       const last = page.at(-1);
       return {
         items: page.map(({ lead }) => lead),
         nextCursor: last && found.length > limit ? encodeCursor(last.at) : null,
       };
+    },
+
+    async summary(): Promise<LeadSummary> {
+      return leads.summary();
     },
 
     async details(id: string): Promise<LeadDetails> {

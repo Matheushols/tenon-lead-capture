@@ -320,6 +320,38 @@ describe("following the work", () => {
   });
 });
 
+describe("finding", () => {
+  test("L27: the search looks in the name, email and message, as typed", async () => {
+    await insert("Anna 100% oak");
+    await insert("Bruno");
+
+    const names = async (search: string) =>
+      (await list(`?search=${encodeURIComponent(search)}`)).items.map((lead) => lead.name);
+
+    expect(await names("anna")).toEqual(["Anna 100% oak"]);
+    expect(await names("0% o")).toEqual(["Anna 100% oak"]);
+    expect(await names("%")).toEqual(["Anna 100% oak"]);
+    expect(await names("ARMCHAIR")).toHaveLength(2);
+    expect(await names("sofa")).toEqual([]);
+    expect((await send("GET", "/api/leads?search=%00")).status).toBe(400);
+  });
+
+  test("L28: the summary counts each stage", async () => {
+    await insert("Waiting longest", "2026-01-01T10:00:00Z");
+    await insert("Waiting", "2026-02-01T10:00:00Z");
+    const quoted = await insert("Quoted");
+    await database.query("UPDATE leads SET status = 'quoted', quote = 5000 WHERE id = $1", [
+      quoted,
+    ]);
+
+    expect(await (await send("GET", "/api/leads/summary")).json()).toEqual({
+      counts: { new: 2, contacted: 0, quoted: 1, in_workshop: 0, finished: 0, declined: 0 },
+      waitingSince: "2026-01-01T10:00:00.000Z",
+      quotedTotal: 5000,
+    });
+  });
+});
+
 describe("deleting", () => {
   test("L08: an enquiry is deleted once, and the others stay", async () => {
     const id = await insert(enquiry.name);

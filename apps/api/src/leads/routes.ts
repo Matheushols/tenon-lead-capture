@@ -27,6 +27,10 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
     response.json(await leads.list(valid(leadQuery, request.query)));
   });
 
+  router.get("/summary", async (_request, response) => {
+    response.json(await leads.summary());
+  });
+
   router.get("/:id", async (request, response) => {
     response.json(await leads.details(leadId(request)));
   });
