@@ -13,10 +13,11 @@ const columns = `id, name, email, message, status, version, created_at AS "creat
 const toLead = (row: LeadRow): Lead => ({ ...row, createdAt: row.createdAt.toISOString() });
 
 /** What the activity log can say about an enquiry. Never its content. */
-type Action = "received" | "contacted" | "reopened" | "deleted";
+type Action = "received" | "contacted" | "reopened" | "deleted" | "expired";
 
 const received: Action = "received";
 const deleted: Action = "deleted";
+const expired: Action = "expired";
 const changedTo: Record<LeadStatus, Action> = { contacted: "contacted", new: "reopened" };
 
 /**
@@ -104,6 +105,18 @@ export function leadRepository(database: Database) {
         [id, deleted],
       );
       return rowCount === 1;
+    },
+
+    /** Returns how many enquiries were removed. */
+    async removeOlderThan(months: number): Promise<number> {
+      const { rowCount } = await database.query(
+        `WITH gone AS (
+           DELETE FROM leads WHERE created_at < now() - make_interval(months => $1) RETURNING id
+         )
+         INSERT INTO activity_log (lead_id, action) SELECT id, $2 FROM gone`,
+        [months, expired],
+      );
+      return rowCount ?? 0;
     },
   };
 }

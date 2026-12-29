@@ -9,7 +9,8 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "migrate": "node --env-file-if-exists=.env src/db/migrate.command.ts",
-    "admin:password": "node src/session/password.command.ts"
+    "admin:password": "node src/session/password.command.ts",
+    "leads:remove-old": "node --env-file-if-exists=.env src/leads/remove-old.command.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

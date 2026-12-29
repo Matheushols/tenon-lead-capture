@@ -1,6 +1,8 @@
 import type { LeadList } from "@tenon/contracts";
 import { beforeEach, describe, expect, test } from "vitest";
 import { migrate } from "../src/db/migrate.ts";
+import { leadRepository } from "../src/leads/repository.ts";
+import { leadService } from "../src/leads/service.ts";
 import { enquiry, problemOf, startApi, startApiAsAdmin } from "./client.ts";
 import { createTestDatabase } from "./database.ts";
 
@@ -319,4 +321,24 @@ describe("the activity log", () => {
 
     expect(await log()).toMatchObject([{ action: "received" }]);
   });
+});
+
+test("L21: only enquiries older than 12 months are removed", async () => {
+  const ago = async (name: string, age: string) => {
+    const id = await insert(name);
+    await database.query("UPDATE leads SET created_at = now() - $2::interval WHERE id = $1", [
+      id,
+      age,
+    ]);
+    return id;
+  };
+  const old = await ago("Old", "12 months 1 day");
+  await ago("Almost", "11 months 27 days");
+  await ago("Recent", "1 day");
+
+  expect(await leadService(leadRepository(database)).removeOld()).toBe(1);
+
+  expect((await list()).items.map((lead) => lead.name)).toEqual(["Recent", "Almost"]);
+  const { rows } = await database.query("SELECT lead_id, action FROM activity_log");
+  expect(rows).toEqual([{ lead_id: old, action: "expired" }]);
 });

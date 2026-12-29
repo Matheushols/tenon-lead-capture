@@ -17,7 +17,8 @@
     "migrate": "npm run migrate -w @tenon/api",
     "admin:password": "npm run admin:password -w @tenon/api",
     "dev": "concurrently --kill-others --names api,web \"npm run dev -w @tenon/api\" \"npm run dev -w @tenon/web\"",
-    "test:e2e": "npm run test:e2e -w @tenon/web"
+    "test:e2e": "npm run test:e2e -w @tenon/web",
+    "leads:remove-old": "npm run leads:remove-old -w @tenon/api"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -4,6 +4,8 @@ import { HttpError } from "../http/errors.ts";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
 import type { LeadRepository } from "./repository.ts";
 
+export const MONTHS_KEPT = 12;
+
 export type LeadService = ReturnType<typeof leadService>;
 
 const notFound = () => new HttpError(404, "This enquiry no longer exists");
@@ -53,6 +55,11 @@ export function leadService(leads: LeadRepository) {
 
     async remove(id: string): Promise<void> {
       if (!(await leads.remove(id))) throw notFound();
+    },
+
+    /** Personal data is not kept for ever. Returns how many enquiries were removed. */
+    async removeOld(): Promise<number> {
+      return leads.removeOlderThan(MONTHS_KEPT);
     },
   };
 }
