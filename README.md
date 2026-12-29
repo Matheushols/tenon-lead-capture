@@ -1,6 +1,6 @@
 # Tenon
 
-Lead capture for a furniture restoration studio. Visitors send an enquiry through a public form, and the studio follows up from an admin table.
+From the first enquiry to the finished repair, for a furniture restoration studio. Clients describe a piece, send photos and follow the work with a code. The studio answers, quotes and moves each piece through the workshop.
 
 Built with TypeScript, React, Next.js, Tailwind CSS, Express, PostgreSQL and Zod. The studio is fictional.
 
@@ -17,8 +17,9 @@ docker compose up -d --wait
 
 | Address | What |
 |---|---|
-| http://localhost:3000 | Public form |
-| http://localhost:3000/admin | Admin table, after signing in |
+| http://localhost:3000 | Home page and enquiry form |
+| http://localhost:3000/track | Follow a repair with its code |
+| http://localhost:3000/admin | The studio, after signing in |
 
 Use only letters, digits, `-` and `_` in the database password, because it becomes part of an address. It is stored when the database is created: to change it later, change it in PostgreSQL too.
 

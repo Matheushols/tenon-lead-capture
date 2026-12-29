@@ -1,5 +1,23 @@
 # Changes
 
+## 2.1.0
+
+The site has a new look, and Tenon now follows a repair until the piece goes home.
+
+For clients:
+
+- A home page explains the service, and compares a chair before and after the repair.
+- The form asks what the piece is, and accepts up to three photos.
+- Each enquiry has a tracking code. Its page shows the stage and the quote, and nothing about the person.
+
+For the studio:
+
+- An enquiry can be new, contacted, quoted, in the workshop, finished or declined.
+- Each one has a page with its photos, quote, notes and history.
+- The list has a search and a summary: who waits for an answer, the value of the open quotes, and the work in progress.
+
+In the API, everything that worked in 2.0.0 still does. The new addresses are `GET /api/leads/:id`, `GET /api/leads/:id/photos/:position`, `GET /api/leads/summary` and `GET /api/tracking/:code`. `PATCH /api/leads/:id` also accepts `quote`, in pence, and `notes`.
+
 ## 2.0.0
 
 **Breaking:** `PATCH /api/leads/:id` requires the `If-Match` header with the version of the enquiry, such as `If-Match: "1"`. Without it, the answer is `428`. When someone else changed the enquiry first, the answer is `412`, with the enquiry as it is now in `current`.

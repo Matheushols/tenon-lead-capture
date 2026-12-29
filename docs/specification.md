@@ -8,6 +8,8 @@ Tenon is a small full-stack application. Visitors send an enquiry through a publ
 
 **Status:** both phases are implemented. The [README](../README.md) explains how to run it. The studio and the people are fictional.
 
+> **After version 2.** The studio needed more than a list, so version 2.1.0 follows a repair until it is finished. Section 19 describes it, and replaces what sections 2, 3 and 8 say about scope and screens.
+
 ---
 
 ## Contents
@@ -30,6 +32,7 @@ Tenon is a small full-stack application. Visitors send an enquiry through a publ
 16. [Commits](#16-commits)
 17. [Implementation plan](#17-implementation-plan)
 18. [References](#18-references)
+19. [Version 2.1: following the repair](#19-version-21-following-the-repair)
 
 ---
 
@@ -845,3 +848,35 @@ The management routes are written in `feat/leads-api` and protected in `feat/adm
 - RFC 9110, HTTP Semantics (`If-Match`, `412`): https://www.rfc-editor.org/rfc/rfc9110
 - OWASP Session Management Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 - WCAG 2.2: https://www.w3.org/TR/WCAG22/
+
+---
+
+## 19. Version 2.1: following the repair
+
+| # | Rule |
+|---|---|
+| R12 | An enquiry is new, contacted, quoted, in the workshop, finished or declined. The studio can move it to any stage |
+| R13 | A quoted enquiry has an amount. Amounts are stored in pence |
+| R14 | An enquiry has up to 3 photos, in JPEG, of up to 700 KB each. Only the studio sees them, and they are deleted with it |
+| R15 | Anyone with the tracking code sees the kind of piece, the stage, the date and the quote once it was sent. Never the name, email, message, photos or notes |
+| R16 | Each address can look up 30 codes every 10 minutes |
+
+| Screen | Behaviour |
+|---|---|
+| **Home** | What the studio does, a before and after comparison, the form and common questions |
+| **Follow a repair** | Asks for the code, and shows the stage. It is also the page that thanks the visitor |
+| **Enquiries** | Summary, search, stages with their counts, and the list |
+| **Enquiry** | Message, photos, next step, quote, notes, client, history and deletion |
+
+| # | Scenario | Expected |
+|---|---|---|
+| L25 | From quote to finished | Each stage is saved and appears in the history |
+| L26 | Quoted without an amount | `400` |
+| L27 | Search with `%` | Found as typed, not as a pattern |
+| L28 | Summary | Counts, oldest waiting enquiry and total of open quotes |
+| L29 | Photos | In order, only for the studio, deleted with the enquiry |
+| L30 | Another kind of file, a large photo, a fourth photo | `400` |
+| L31 | Tracking code | Stage and quote, nothing personal |
+| L32 | Many wrong codes | `404`, then `429` |
+
+`POST /api/leads` accepts bodies of up to 3 MB, for the photos. Every other address keeps the limit of 16 KB.
