@@ -21,9 +21,12 @@ export const leadSubmission = createLead.extend({ website: z.string().optional()
 
 export const changeLead = z.object({ status: leadStatus });
 
+export const leadQuery = z.object({ status: leadStatus.optional() });
+
 export type LeadStatus = z.infer<typeof leadStatus>;
 export type CreateLead = z.infer<typeof createLead>;
 export type LeadSubmission = z.infer<typeof leadSubmission>;
+export type LeadQuery = z.infer<typeof leadQuery>;
 export type ChangeLead = z.infer<typeof changeLead>;
 
 /** An enquiry, as the administrator receives it. */

@@ -34,10 +34,13 @@ export function leadRepository(database: Database) {
       return rows[0]?.hash;
     },
 
-    async newest(limit: number): Promise<Lead[]> {
+    async newest(limit: number, status?: LeadStatus): Promise<Lead[]> {
       const { rows } = await database.query<LeadRow>(
-        `SELECT ${columns} FROM leads ORDER BY created_at DESC, id DESC LIMIT $1`,
-        [limit],
+        `SELECT ${columns} FROM leads
+         WHERE $2::lead_status IS NULL OR status = $2
+         ORDER BY created_at DESC, id DESC
+         LIMIT $1`,
+        [limit, status],
       );
       return rows.map(toLead);
     },

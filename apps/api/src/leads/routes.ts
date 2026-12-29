@@ -1,9 +1,9 @@
-import { changeLead, leadSubmission } from "@tenon/contracts";
+import { changeLead, leadQuery, leadSubmission } from "@tenon/contracts";
 import { type Request, type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../http/errors.ts";
 import { createLimiter } from "../http/limit.ts";
-import { validBody } from "../http/validate.ts";
+import { valid } from "../http/validate.ts";
 import type { LeadService } from "./service.ts";
 
 export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Router {
@@ -12,7 +12,7 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
 
   router.post("/", async (request, response) => {
     submissions.use(request);
-    const { website, ...lead } = validBody(leadSubmission, request.body);
+    const { website, ...lead } = valid(leadSubmission, request.body);
     const key = idempotencyKey(request);
     // A bot gets the same answer as everyone, and learns nothing from it.
     if (!website) await leads.receive(lead, key);
@@ -23,13 +23,13 @@ export function leadRoutes(leads: LeadService, adminOnly: RequestHandler): Route
   // Everything below shows or changes personal data.
   router.use(adminOnly);
 
-  router.get("/", async (_request, response) => {
-    response.json(await leads.list());
+  router.get("/", async (request, response) => {
+    response.json(await leads.list(valid(leadQuery, request.query)));
   });
 
   router.patch("/:id", async (request, response) => {
     const id = leadId(request);
-    const { status } = validBody(changeLead, request.body);
+    const { status } = valid(changeLead, request.body);
     const lead = await leads.changeStatus(id, expectedVersion(request), status);
     response.set("ETag", `"${lead.version}"`).json(lead);
   });

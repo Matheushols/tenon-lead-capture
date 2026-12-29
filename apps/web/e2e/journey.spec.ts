@@ -103,3 +103,17 @@ test("an enquiry is answered with the keyboard alone", async ({ page, isMobile }
   await page.keyboard.press("Enter");
   await expect(page.getByText(`The enquiry from ${name} is marked as contacted.`)).toBeVisible();
 });
+
+test("the table shows one status at a time", async ({ page }) => {
+  const name = someone("Filter");
+  await saveEnquiry(name);
+  await signIn(page);
+  const row = page.getByRole("row").filter({ hasText: name });
+
+  await page.getByRole("button", { name: "Contacted", exact: true }).click();
+  await expect(page.getByText("Loading enquiries")).toBeHidden();
+  await expect(row).toHaveCount(0);
+
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(row).toBeVisible();
+});

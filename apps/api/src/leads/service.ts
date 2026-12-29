@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CreateLead, Lead, LeadList, LeadStatus } from "@tenon/contracts";
+import type { CreateLead, Lead, LeadList, LeadQuery, LeadStatus } from "@tenon/contracts";
 import { HttpError } from "../http/errors.ts";
 import type { LeadRepository } from "./repository.ts";
 
@@ -28,8 +28,8 @@ export function leadService(leads: LeadRepository) {
       }
     },
 
-    async list(): Promise<LeadList> {
-      return { items: await leads.newest(LIST_LIMIT) };
+    async list({ status }: LeadQuery): Promise<LeadList> {
+      return { items: await leads.newest(LIST_LIMIT, status) };
     },
 
     /** The version is the one the administrator was looking at. */

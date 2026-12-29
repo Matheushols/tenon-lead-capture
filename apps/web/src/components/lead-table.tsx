@@ -6,10 +6,23 @@ const nextStep = {
   contacted: { label: "Mark as new", status: "new" },
 } as const;
 
+const empty = {
+  all: {
+    title: "No enquiries yet",
+    text: "They appear here as soon as someone sends the form.",
+  },
+  new: { title: "Nothing is waiting", text: "Every enquiry has been answered." },
+  contacted: {
+    title: "No one contacted yet",
+    text: "Enquiries move here when you mark them as contacted.",
+  },
+};
+
 const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 type Props = {
   leads: Lead[];
+  filter: LeadStatus | undefined;
   /** The enquiry with an action in progress. */
   busyId: string | undefined;
   onChange: (lead: Lead, status: LeadStatus) => void;
@@ -19,12 +32,12 @@ type Props = {
 const action =
   "rounded-sm border border-edge bg-white px-3 py-2 font-medium whitespace-nowrap hover:border-ink aria-disabled:cursor-progress aria-disabled:text-muted";
 
-export function LeadTable({ leads, busyId, onChange, onDelete }: Props) {
+export function LeadTable({ leads, filter, busyId, onChange, onDelete }: Props) {
   if (leads.length === 0) {
     return (
       <div className="border-y border-line py-16 text-center">
-        <p className="text-xl font-medium">No enquiries yet</p>
-        <p className="mt-2 text-muted">They appear here as soon as someone sends the form.</p>
+        <p className="text-xl font-medium">{empty[filter ?? "all"].title}</p>
+        <p className="mt-2 text-muted">{empty[filter ?? "all"].text}</p>
       </div>
     );
   }

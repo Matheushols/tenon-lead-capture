@@ -15,12 +15,15 @@ import { Button } from "./button";
 import { DeleteDialog } from "./delete-dialog";
 import { LeadTable } from "./lead-table";
 import { Notice, type NoticeContent } from "./notice";
+import { StatusFilter } from "./status-filter";
 import { Wordmark } from "./wordmark";
 
 export function AdminView() {
   const router = useRouter();
   /** Undefined until the first answer. */
   const [leads, setLeads] = useState<Lead[]>();
+  const [filter, setFilter] = useState<LeadStatus>();
+  const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState<NoticeContent>();
   const [deleting, setDeleting] = useState<Lead>();
@@ -36,21 +39,26 @@ export function AdminView() {
     [router],
   );
 
-  const load = useCallback(async () => {
-    try {
-      const { items } = await listEnquiries();
-      setLeads(items);
-      setFailure("");
-    } catch (error) {
-      handleFailure(error);
-    }
-  }, [handleFailure]);
-
   useEffect(() => {
-    // The rule cannot see that the state only changes after the answer arrives.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
+    // An answer that arrives after the filter changed again is ignored.
+    let current = true;
+    listEnquiries(filter).then(
+      ({ items }) => current && setLeads(items),
+      (error: unknown) => current && handleFailure(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [filter, attempt, handleFailure]);
+
+  /** Shows the loading state. The effect above then asks for the enquiries. */
+  const reload = (status: LeadStatus | undefined) => {
+    setLeads(undefined);
+    setFailure("");
+    setNotice(undefined);
+    setFilter(status);
+    setAttempt((count) => count + 1);
+  };
 
   /** Runs one action on one row, and explains in the notice why it failed. */
   async function act(lead: Lead, action: () => Promise<void>) {
@@ -137,19 +145,21 @@ export function AdminView() {
         >
           Enquiries
         </h1>
+        <StatusFilter selected={filter} onSelect={reload} />
         <p role="alert" className="mt-6 font-medium text-alarm empty:hidden">
           {failure}
         </p>
         <div className="mt-8">
           {leads ? (
             <LeadTable
+              filter={filter}
               leads={leads}
               busyId={busyId}
               onChange={(lead, status) => void change(lead, status)}
               onDelete={setDeleting}
             />
           ) : failure ? (
-            <Button onClick={() => void load()}>Try again</Button>
+            <Button onClick={() => reload(filter)}>Try again</Button>
           ) : (
             <p role="status" className="text-lg text-muted">
               Loading enquiries…

@@ -86,8 +86,8 @@ describe("receiving", () => {
   });
 });
 
-async function list(): Promise<LeadList> {
-  return (await (await send("GET", "/api/leads")).json()) as LeadList;
+async function list(query = ""): Promise<LeadList> {
+  return (await (await send("GET", `/api/leads${query}`)).json()) as LeadList;
 }
 
 async function insert(name: string, createdAt = "2026-03-16T13:05:00Z"): Promise<string> {
@@ -138,6 +138,16 @@ describe("listing", () => {
     await insert("Middle", "2027-02-01T10:00:00Z");
 
     expect((await list()).items.map((lead) => lead.name)).toEqual(["Newest", "Middle", "Oldest"]);
+  });
+
+  test("the list can show a single status", async () => {
+    const id = await insert("Answered");
+    await insert("Waiting");
+    await database.query("UPDATE leads SET status = 'contacted' WHERE id = $1", [id]);
+
+    expect((await list("?status=new")).items).toMatchObject([{ name: "Waiting" }]);
+    expect((await list("?status=contacted")).items).toMatchObject([{ name: "Answered" }]);
+    expect((await send("GET", "/api/leads?status=archived")).status).toBe(400);
   });
 
   test("an enquiry has the agreed shape, and is not kept by the browser", async () => {
